@@ -48,6 +48,14 @@
     transition: color 0.3s ease;
 }
 
+.mm-brand img {
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+    object-position: center;
+    box-shadow: var(--shadow-soft);
+}
+
 .mm-brand strong {
     font-weight: 700;
     background: linear-gradient(135deg, var(--artist-accent, var(--accent-pink)), #d85a82);
