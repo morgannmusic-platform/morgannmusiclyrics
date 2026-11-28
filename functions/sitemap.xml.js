@@ -1,6 +1,3 @@
-const API_BASE = "https://api.worker.mm-cp.uk";
-const SITE_ORIGIN = "https://lyrics.morgannmusic.uk";
-
 function slugify(text) {
     return String(text || "")
         .normalize("NFD")
@@ -17,6 +14,17 @@ function escapeXml(str) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&apos;");
+}
+
+function formatDate(dateString) {
+    try {
+        if (!dateString) return new Date().toISOString().split("T")[0];
+        const d = new Date(dateString);
+        if (!isNaN(d.getTime())) {
+            return d.toISOString().split("T")[0];
+        }
+    } catch (e) { }
+    return new Date().toISOString().split("T")[0];
 }
 
 function trackHasLyrics(track) {
@@ -39,115 +47,65 @@ function trackHasLyrics(track) {
     return Boolean(text || fileUrl);
 }
 
-function formatLastMod(rawDate) {
-    if (!rawDate) return new Date().toISOString().split("T")[0];
-    const parsed = new Date(rawDate);
-    if (Number.isNaN(parsed.getTime())) return new Date().toISOString().split("T")[0];
-    return parsed.toISOString().split("T")[0];
-}
-
-async function fetchJsonWithRetry(url, retries = 2) {
-    let lastError = null;
-    for (let i = 0; i <= retries; i++) {
-        try {
-            const res = await fetch(url, {
-                headers: {
-                    "Accept": "application/json",
-                    "User-Agent": "MorgannMusicLyrics-SitemapBot/1.0"
-                }
-            });
-            if (res.ok) {
-                return { ok: true, status: res.status, data: await res.json() };
-            }
-            lastError = `HTTP ${res.status}`;
-        } catch (err) {
-            lastError = err.message || String(err);
-        }
-        if (i < retries) {
-            await new Promise((r) => setTimeout(r, 600 * (i + 1)));
-        }
-    }
-    return { ok: false, status: 0, error: lastError, data: null };
-}
-
-function extractArray(payload, keys) {
-    if (Array.isArray(payload)) return payload;
-    if (!payload || typeof payload !== "object") return [];
-    for (const key of keys) {
-        if (Array.isArray(payload[key])) return payload[key];
-    }
-    return [];
-}
-
-export async function onRequestGet(context) {
-    const reqUrl = new URL(context.request.url);
-    const isDebug = reqUrl.searchParams.get("debug") === "1";
+export async function onRequest(context) {
+    const { request, env } = context;
+    const url = new URL(request.url);
+    const baseUrl = `https://${url.hostname.toLowerCase()}`;
 
     try {
-        const [releasesResp, artistsResp] = await Promise.all([
-            fetchJsonWithRetry(`${API_BASE}/api/releases`),
-            fetchJsonWithRetry(`${API_BASE}/api/artists`, 1)
-        ]);
-
-        const rawReleases = extractArray(releasesResp.data, ["releases", "results", "data", "items"]);
-        const releases = rawReleases.filter(
-            (r) => r && r.showOnMmcpCatalog !== false && r.show_on_mmcp_catalog !== 0
+        const releasesRes = await env.DB.prepare(
+            `SELECT * FROM releases 
+       WHERE LOWER(status) IN ('direct', 'livrée', 'livree') 
+       ORDER BY created_at DESC`
+        ).all();
+        const releases = (releasesRes.results || []).filter(
+            (r) => r.showOnMmcpCatalog !== false && r.show_on_mmcp_catalog !== 0
         );
-        const artists = extractArray(artistsResp.data, ["artists", "results", "data", "items"]);
 
-        if (isDebug) {
-            return new Response(
-                JSON.stringify(
-                    {
-                        releasesFetch: { ok: releasesResp.ok, status: releasesResp.status, error: releasesResp.error, count: releases.length },
-                        artistsFetch: { ok: artistsResp.ok, status: artistsResp.status, error: artistsResp.error, count: artists.length },
-                        sampleRelease: releases[0] || null
-                    },
-                    null,
-                    2
-                ),
-                {
-                    status: 200,
-                    headers: { "Content-Type": "application/json; charset=utf-8" }
-                }
-            );
-        }
+        const artistsRes = await env.DB.prepare(
+            `SELECT DISTINCT a.* 
+       FROM artists a
+       JOIN releases r ON (r.user_uid = a.user_uid OR LOWER(r.artist_name) = LOWER(a.name))
+       WHERE LOWER(r.status) IN ('direct', 'livrée', 'livree')
+       ORDER BY a.created_at DESC`
+        ).all();
+        const artists = artistsRes.results || [];
 
         const urls = new Map();
-        const today = new Date().toISOString().split("T")[0];
+        const today = formatDate(null);
 
-        urls.set(`${SITE_ORIGIN}/`, {
-            loc: `${SITE_ORIGIN}/`,
+        urls.set(`${baseUrl}/`, {
+            loc: `${baseUrl}/`,
             lastmod: today,
             changefreq: "daily",
             priority: "1.0"
         });
 
         for (const artist of artists) {
-            const name = artist.name || artist.artistName || artist.artist_name || artist.stageName;
+            const name = artist.name || artist.artist_name;
             if (!name) continue;
             const artistSlug = slugify(name);
-            const loc = `${SITE_ORIGIN}/${artistSlug}/`;
+            const loc = `${baseUrl}/${artistSlug}/`;
             urls.set(loc, {
                 loc,
-                lastmod: formatLastMod(artist.updatedAt || artist.updated_at || artist.createdAt),
+                lastmod: formatDate(artist.updated_at || artist.created_at),
                 changefreq: "weekly",
                 priority: "0.8"
             });
         }
 
         for (const release of releases) {
-            const artistName = release.artistName || release.artist_name;
+            const artistName = release.artist_name || release.artistName;
             const releaseTitle = release.title;
             if (!artistName || !releaseTitle) continue;
 
             const artistSlug = slugify(artistName);
             const releaseSlug = slugify(releaseTitle);
-            const lastmod = formatLastMod(
-                release.updatedAt || release.updated_at || release.releaseDate || release.originalReleaseDate
+            const lastmod = formatDate(
+                release.updated_at || release.release_date || release.original_release_date || release.created_at
             );
 
-            const artistLoc = `${SITE_ORIGIN}/${artistSlug}/`;
+            const artistLoc = `${baseUrl}/${artistSlug}/`;
             if (!urls.has(artistLoc)) {
                 urls.set(artistLoc, {
                     loc: artistLoc,
@@ -157,7 +115,7 @@ export async function onRequestGet(context) {
                 });
             }
 
-            const releaseLoc = `${SITE_ORIGIN}/${artistSlug}/${releaseSlug}/`;
+            const releaseLoc = `${baseUrl}/${artistSlug}/${releaseSlug}/`;
             urls.set(releaseLoc, {
                 loc: releaseLoc,
                 lastmod,
@@ -165,20 +123,9 @@ export async function onRequestGet(context) {
                 priority: "0.85"
             });
 
-            let tracks = release.tracks;
+            let tracks = release.tracks || [];
             if (typeof tracks === "string") {
                 try { tracks = JSON.parse(tracks); } catch (_) { tracks = []; }
-            }
-
-            // Si la route liste /api/releases ne retourne pas le tableau tracks, on récupère la fiche complète
-            if ((!Array.isArray(tracks) || tracks.length === 0) && release.id) {
-                const detailResp = await fetchJsonWithRetry(`${API_BASE}/api/releases/${encodeURIComponent(release.id)}`, 1);
-                const fullRelease = detailResp.data?.release || detailResp.data;
-                let fullTracks = fullRelease?.tracks || [];
-                if (typeof fullTracks === "string") {
-                    try { fullTracks = JSON.parse(fullTracks); } catch (_) { fullTracks = []; }
-                }
-                tracks = fullTracks;
             }
 
             if (Array.isArray(tracks)) {
@@ -186,7 +133,7 @@ export async function onRequestGet(context) {
                     if (!trackHasLyrics(track)) return;
                     const trackTitle = track.title || track.name || `Piste ${index + 1}`;
                     const trackSlug = slugify(trackTitle);
-                    const trackLoc = `${SITE_ORIGIN}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
+                    const trackLoc = `${baseUrl}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
 
                     urls.set(trackLoc, {
                         loc: trackLoc,
@@ -198,37 +145,32 @@ export async function onRequestGet(context) {
             }
         }
 
-        const xmlEntries = Array.from(urls.values())
-            .map(
-                (entry) => `  <url>
-    <loc>${escapeXml(entry.loc)}</loc>
-    <lastmod>${entry.lastmod}</lastmod>
-    <changefreq>${entry.changefreq}</changefreq>
-    <priority>${entry.priority}</priority>
-  </url>`
-            )
-            .join("\n");
+        let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+        xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
 
-        const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${xmlEntries}
-</urlset>`;
+        for (const entry of urls.values()) {
+            xml += `  <url>\n`;
+            xml += `    <loc>${escapeXml(entry.loc)}</loc>\n`;
+            xml += `    <lastmod>${entry.lastmod}</lastmod>\n`;
+            xml += `    <changefreq>${entry.changefreq}</changefreq>\n`;
+            xml += `    <priority>${entry.priority}</priority>\n`;
+            xml += `  </url>\n`;
+        }
+
+        xml += `</urlset>`;
 
         return new Response(xml, {
             status: 200,
             headers: {
                 "Content-Type": "application/xml; charset=utf-8",
-                "Cache-Control": "public, max-age=300, s-maxage=300"
+                "Cache-Control": "public, max-age=3600",
+                "Access-Control-Allow-Origin": "*"
             }
         });
     } catch (err) {
-        console.error("Erreur génération sitemap.xml :", err);
-        return new Response(
-            `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`,
-            {
-                status: 500,
-                headers: { "Content-Type": "application/xml; charset=utf-8" }
-            }
-        );
+        return new Response(`<error>${escapeXml(err.message)}</error>`, {
+            status: 500,
+            headers: { "Content-Type": "application/xml; charset=utf-8" }
+        });
     }
 }
