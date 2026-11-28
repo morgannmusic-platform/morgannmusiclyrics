@@ -160,7 +160,6 @@ __name(onRequest, "onRequest");
 
 // _middleware.js
 var API_BASE = "https://api.worker.mm-cp.uk";
-var SITE_ORIGIN = "https://lyrics.mm-cp.uk";
 var DEFAULT_IMAGE = "https://mm-cp.uk/assets/img/icons/sombre.png";
 function slugify2(text) {
   return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "inconnu";
@@ -196,65 +195,15 @@ function extractSameAs(record) {
       urls.add(str);
     }
   }, "addUrl");
-  const candidateKeys = [
-    "sameAs",
-    "same_as",
-    "links",
-    "socialLinks",
-    "social_links",
-    "streamingLinks",
-    "streaming_links",
-    "platforms",
-    "urls",
-    "releaseUrl",
-    "linkUrl",
-    "smartLink",
-    "smart_link",
-    "spotifyUrl",
-    "spotify_url",
-    "spotify",
-    "appleMusicUrl",
-    "apple_music_url",
-    "appleMusic",
-    "apple",
-    "youtubeUrl",
-    "youtube_url",
-    "youtube",
-    "youtubeMusic",
-    "deezerUrl",
-    "deezer_url",
-    "deezer",
-    "amazonMusicUrl",
-    "amazon_music_url",
-    "amazon",
-    "tidalUrl",
-    "tidal_url",
-    "tidal",
-    "soundcloudUrl",
-    "soundcloud_url",
-    "soundcloud",
-    "instagramUrl",
-    "instagram_url",
-    "instagram",
-    "tiktokUrl",
-    "tiktok_url",
-    "tiktok",
-    "website",
-    "websiteUrl",
-    "siteUrl",
-    "wikidata",
-    "musicbrainz"
-  ];
-  for (const key of candidateKeys) {
-    if (record[key] !== void 0) {
-      addUrl(record[key]);
-    }
-  }
-  for (const field of ["linksJson", "links_json", "socials", "metadata"]) {
-    if (typeof record[field] === "string" && record[field].trim().startsWith("{") || typeof record[field] === "string" && record[field].trim().startsWith("[")) {
-      try {
-        addUrl(JSON.parse(record[field]));
-      } catch (_) {
+  for (const [key, value] of Object.entries(record)) {
+    if (/url|link|same_?as|spotify|apple|youtube|deezer|tidal|amazon|soundcloud|instagram|tiktok|website|wikidata|musicbrainz|socials|platforms/i.test(key) && !/cover|audio|file|lyrics|lrc|avatar|banner|image|animated|motion|video/i.test(key)) {
+      if (typeof value === "string" && (value.trim().startsWith("{") || value.trim().startsWith("["))) {
+        try {
+          addUrl(JSON.parse(value));
+        } catch (_) {
+        }
+      } else {
+        addUrl(value);
       }
     }
   }
@@ -284,29 +233,14 @@ function parseTracks(release) {
   return Array.isArray(tracks) ? tracks : [];
 }
 __name(parseTracks, "parseTracks");
-async function fetchCatalogData() {
-  const [releasesRes, artistsRes] = await Promise.all([
-    fetch(`${API_BASE}/api/releases`).catch(() => null),
-    fetch(`${API_BASE}/api/artists`).catch(() => null)
-  ]);
-  let releases = [];
-  let artists = [];
-  if (releasesRes && releasesRes.ok) {
-    const data = await releasesRes.json();
-    releases = (data.releases || []).filter((r) => r.showOnMmcpCatalog !== false);
-  }
-  if (artistsRes && artistsRes.ok) {
-    const data = await artistsRes.json();
-    artists = data.artists || data || [];
-    if (!Array.isArray(artists)) artists = [];
-  }
-  return { releases, artists };
+function escapeAttr(str) {
+  return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
-__name(fetchCatalogData, "fetchCatalogData");
+__name(escapeAttr, "escapeAttr");
 function injectSeoIntoHtml(response, seo) {
   if (!seo) return response;
-  let headCleared = false;
-  const rewriter = new HTMLRewriter().on("title", {
+  let headInjected = false;
+  return new HTMLRewriter().on("title", {
     element(el) {
       el.setInnerContent(seo.title);
     }
@@ -316,8 +250,8 @@ function injectSeoIntoHtml(response, seo) {
     }
   }).on("head", {
     element(el) {
-      if (headCleared) return;
-      headCleared = true;
+      if (headInjected) return;
+      headInjected = true;
       const ogAudioTag = seo.audioUrl ? `<meta property="og:audio" content="${escapeAttr(seo.audioUrl)}">
     <meta property="og:audio:type" content="audio/mpeg">` : "";
       el.append(
@@ -340,17 +274,14 @@ function injectSeoIntoHtml(response, seo) {
         { html: true }
       );
     }
-  });
-  return rewriter.transform(response);
+  }).transform(response);
 }
 __name(injectSeoIntoHtml, "injectSeoIntoHtml");
-function escapeAttr(str) {
-  return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-__name(escapeAttr, "escapeAttr");
 async function onRequest2(context) {
-  const url = new URL(context.request.url);
+  const { request, env } = context;
+  const url = new URL(request.url);
   const pathname = url.pathname;
+  const baseUrl = `https://${url.hostname.toLowerCase()}`;
   if (pathname === "/" || pathname === "/sitemap.xml" || pathname.startsWith("/assets/") || pathname.startsWith("/api/") || /\.[a-z0-9]+$/i.test(pathname)) {
     return context.next();
   }
@@ -363,29 +294,39 @@ async function onRequest2(context) {
   } else if (segments.length >= 3) {
     target = "/_piste.tpl";
   }
-  const assetResponse = await context.env.ASSETS.fetch(new URL(target, url.origin));
+  const assetResponse = await env.ASSETS.fetch(new URL(target, url.origin));
   const headers = new Headers(assetResponse.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
   const baseResponse = new Response(assetResponse.body, {
     status: assetResponse.status,
     headers
   });
+  if (!env.DB) return baseResponse;
   try {
-    const { releases, artists } = await fetchCatalogData();
+    const [releasesRes, artistsRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT * FROM releases WHERE LOWER(status) IN ('direct', 'livr\xE9e', 'livree') ORDER BY created_at DESC`
+      ).all(),
+      env.DB.prepare(`SELECT * FROM artists`).all()
+    ]);
+    const releases = (releasesRes.results || []).filter(
+      (r) => r.showOnMmcpCatalog !== false && r.show_on_mmcp_catalog !== 0
+    );
+    const artists = artistsRes.results || [];
     const artistSlug = segments[0];
     const releaseSlug = segments[1] || "";
     const trackSlug = segments[2] || "";
     const artistReleases = releases.filter(
-      (r) => slugify2(r.artistName || r.artist_name || "") === artistSlug
+      (r) => slugify2(r.artist_name || r.artistName || "") === artistSlug
     );
     const artistRecord = artists.find(
-      (a) => slugify2(a.name || a.artistName || a.stageName || "") === artistSlug
+      (a) => slugify2(a.name || a.artist_name || "") === artistSlug
     );
-    const artistName = artistRecord?.name || artistRecord?.artistName || artistReleases[0]?.artistName || artistReleases[0]?.artist_name || "Artiste";
+    const artistName = artistRecord?.name || artistRecord?.artist_name || artistReleases[0]?.artist_name || artistReleases[0]?.artistName || "Artiste";
     const artistSameAs = extractSameAs(artistRecord);
-    const artistImage = resolveMediaUrl(artistRecord?.avatarUrl || artistRecord?.profilePicture || artistRecord?.imageUrl || artistRecord?.bannerUrl) || resolveMediaUrl(artistReleases[0]?.coverUrl || artistReleases[0]?.cover_url) || DEFAULT_IMAGE;
+    const artistImage = resolveMediaUrl(artistRecord?.avatar_url || artistRecord?.avatarUrl || artistRecord?.profile_picture || artistRecord?.image_url || artistRecord?.banner_url) || resolveMediaUrl(artistReleases[0]?.cover_url || artistReleases[0]?.coverUrl) || DEFAULT_IMAGE;
     if (segments.length === 1) {
-      const canonicalUrl2 = `${SITE_ORIGIN}/${artistSlug}/`;
+      const canonicalUrl2 = `${baseUrl}/${artistSlug}/`;
       const description = `Retrouvez toutes les sorties et les paroles officielles de ${artistName} sur Morgann Music Lyrics.`;
       return injectSeoIntoHtml(baseResponse, {
         title: `${artistName} \u2014 Paroles et sorties sur Morgann Music Lyrics`,
@@ -404,23 +345,17 @@ async function onRequest2(context) {
           album: artistReleases.map((r) => ({
             "@type": "MusicAlbum",
             name: r.title,
-            url: `${SITE_ORIGIN}/${artistSlug}/${slugify2(r.title)}/`
+            url: `${baseUrl}/${artistSlug}/${slugify2(r.title)}/`
           }))
         }
       });
     }
-    const release = artistReleases.find(
-      (r) => slugify2(r.title || "") === releaseSlug || String(r.id) === releaseSlug
-    ) || releases.find(
-      (r) => slugify2(r.title || "") === releaseSlug || String(r.id) === releaseSlug
-    );
-    if (!release) {
-      return baseResponse;
-    }
+    const release = artistReleases.find((r) => slugify2(r.title || "") === releaseSlug || String(r.id) === releaseSlug) || releases.find((r) => slugify2(r.title || "") === releaseSlug || String(r.id) === releaseSlug);
+    if (!release) return baseResponse;
     const releaseTitle = release.title || "Sortie";
-    const releaseVersion = release.versionLine || release.version_line || release.version || "";
+    const releaseVersion = release.version_line || release.versionLine || release.version || "";
     const displayReleaseTitle = releaseVersion ? `${releaseTitle} (${releaseVersion})` : releaseTitle;
-    const releaseCover = resolveMediaUrl(release.coverUrl || release.cover_url || release.pochetteHauteDefinition) || DEFAULT_IMAGE;
+    const releaseCover = resolveMediaUrl(release.cover_url || release.coverUrl || release.pochetteHauteDefinition) || DEFAULT_IMAGE;
     const releaseSameAs = extractSameAs(release);
     if (release.id) {
       const mmLink = `https://link.morgannmusic.uk/sortie?id=${encodeURIComponent(release.id)}`;
@@ -428,7 +363,7 @@ async function onRequest2(context) {
     }
     const tracks = parseTracks(release);
     if (segments.length === 2) {
-      const canonicalUrl2 = `${SITE_ORIGIN}/${artistSlug}/${releaseSlug}/`;
+      const canonicalUrl2 = `${baseUrl}/${artistSlug}/${releaseSlug}/`;
       const description = `D\xE9couvrez la tracklist et les paroles officielles de ${displayReleaseTitle} par ${artistName} sur Morgann Music Lyrics.`;
       return injectSeoIntoHtml(baseResponse, {
         title: `${displayReleaseTitle} de ${artistName} sur Morgann Music Lyrics`,
@@ -447,7 +382,7 @@ async function onRequest2(context) {
           byArtist: {
             "@type": "MusicGroup",
             name: artistName,
-            url: `${SITE_ORIGIN}/${artistSlug}/`,
+            url: `${baseUrl}/${artistSlug}/`,
             ...artistSameAs.length ? { sameAs: artistSameAs } : {}
           },
           track: tracks.map((t, idx) => {
@@ -456,7 +391,7 @@ async function onRequest2(context) {
               "@type": "MusicRecording",
               position: idx + 1,
               name: tTitle,
-              url: `${SITE_ORIGIN}/${artistSlug}/${releaseSlug}/${slugify2(tTitle)}/`
+              url: `${baseUrl}/${artistSlug}/${releaseSlug}/${slugify2(tTitle)}/`
             };
           })
         }
@@ -466,27 +401,18 @@ async function onRequest2(context) {
       const tTitle = typeof t === "object" ? t.title || t.name || `Piste ${idx + 1}` : String(t);
       return slugify2(tTitle) === trackSlug || String(t?.id || "") === trackSlug;
     }) || (tracks.length === 1 ? tracks[0] : null);
-    if (!track) {
-      return baseResponse;
-    }
+    if (!track) return baseResponse;
     const isObj = typeof track === "object";
     const rawTrackTitle = isObj ? track.title || track.name || "Piste" : String(track);
     const trackVersion = isObj ? track.version || track.versionLine || track.version_line || "" : "";
     const displayTrackTitle = trackVersion ? `${rawTrackTitle} (${trackVersion})` : rawTrackTitle;
     const isSingleTrackRelease = tracks.length === 1 || String(release.type || "").toLowerCase() === "single" && tracks.length <= 1;
     const pageTitle = isSingleTrackRelease ? `${displayReleaseTitle} de ${artistName} sur Morgann Music Lyrics` : `${displayTrackTitle} de ${displayReleaseTitle} de ${artistName} sur Morgann Music Lyrics`;
-    let rawLyrics = isObj ? String(track.lyricsText || track.lyrics_text || track.lyrics || track.paroles || "").trim() : "";
-    const lyricsFileUrl = isObj ? String(track.lyricsUrl || track.lyrics_url || track.lrcUrl || track.lrc_url || track.lyricsFile || "").trim() : "";
-    if (!rawLyrics && lyricsFileUrl) {
-      const lrcRes = await fetch(resolveMediaUrl(lyricsFileUrl)).catch(() => null);
-      if (lrcRes && lrcRes.ok) {
-        rawLyrics = (await lrcRes.text()).trim();
-      }
-    }
+    const rawLyrics = isObj ? String(track.lyricsText || track.lyrics_text || track.lyrics || track.paroles || "").trim() : "";
     const plainLyrics = cleanLyricsPlainText(rawLyrics);
     const audioRaw = isObj ? track.audioUrl || track.audio_url || track.fileUrl || track.file_url || track.url : "";
     const audioUrl = audioRaw ? resolveMediaUrl(audioRaw) : "";
-    const canonicalUrl = `${SITE_ORIGIN}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
+    const canonicalUrl = `${baseUrl}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
     const excerpt = plainLyrics ? plainLyrics.split("\n").slice(0, 3).join(" / ").slice(0, 155) : `Paroles officielles de ${displayTrackTitle} par ${artistName} (${displayReleaseTitle}).`;
     return injectSeoIntoHtml(baseResponse, {
       title: pageTitle,
@@ -505,13 +431,13 @@ async function onRequest2(context) {
         composer: {
           "@type": "MusicGroup",
           name: artistName,
-          url: `${SITE_ORIGIN}/${artistSlug}/`,
+          url: `${baseUrl}/${artistSlug}/`,
           ...artistSameAs.length ? { sameAs: artistSameAs } : {}
         },
         inAlbum: {
           "@type": "MusicAlbum",
           name: displayReleaseTitle,
-          url: `${SITE_ORIGIN}/${artistSlug}/${releaseSlug}/`,
+          url: `${baseUrl}/${artistSlug}/${releaseSlug}/`,
           ...releaseSameAs.length ? { sameAs: releaseSameAs } : {}
         },
         recordedAs: {
@@ -1064,7 +990,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-IVdfT3/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-oJgCQq/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -1096,7 +1022,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-IVdfT3/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-oJgCQq/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;
