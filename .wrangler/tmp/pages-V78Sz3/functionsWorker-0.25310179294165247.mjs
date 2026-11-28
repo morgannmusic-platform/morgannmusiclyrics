@@ -30,22 +30,68 @@ function formatLastMod(rawDate) {
   return parsed.toISOString().split("T")[0];
 }
 __name(formatLastMod, "formatLastMod");
-async function onRequestGet() {
-  try {
-    const [releasesRes, artistsRes] = await Promise.all([
-      fetch(`${API_BASE}/api/releases`),
-      fetch(`${API_BASE}/api/artists`).catch(() => null)
-    ]);
-    let releases = [];
-    let artists = [];
-    if (releasesRes && releasesRes.ok) {
-      const data = await releasesRes.json();
-      releases = (data.releases || []).filter((r) => r.showOnMmcpCatalog !== false);
+async function fetchJsonWithRetry(url, retries = 2) {
+  let lastError = null;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          "Accept": "application/json",
+          "User-Agent": "MorgannMusicLyrics-SitemapBot/1.0"
+        }
+      });
+      if (res.ok) {
+        return { ok: true, status: res.status, data: await res.json() };
+      }
+      lastError = `HTTP ${res.status}`;
+    } catch (err) {
+      lastError = err.message || String(err);
     }
-    if (artistsRes && artistsRes.ok) {
-      const data = await artistsRes.json();
-      artists = data.artists || data || [];
-      if (!Array.isArray(artists)) artists = [];
+    if (i < retries) {
+      await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+    }
+  }
+  return { ok: false, status: 0, error: lastError, data: null };
+}
+__name(fetchJsonWithRetry, "fetchJsonWithRetry");
+function extractArray(payload, keys) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== "object") return [];
+  for (const key of keys) {
+    if (Array.isArray(payload[key])) return payload[key];
+  }
+  return [];
+}
+__name(extractArray, "extractArray");
+async function onRequestGet(context) {
+  const reqUrl = new URL(context.request.url);
+  const isDebug = reqUrl.searchParams.get("debug") === "1";
+  try {
+    const [releasesResp, artistsResp] = await Promise.all([
+      fetchJsonWithRetry(`${API_BASE}/api/releases`),
+      fetchJsonWithRetry(`${API_BASE}/api/artists`, 1)
+    ]);
+    const rawReleases = extractArray(releasesResp.data, ["releases", "results", "data", "items"]);
+    const releases = rawReleases.filter(
+      (r) => r && r.showOnMmcpCatalog !== false && r.show_on_mmcp_catalog !== 0
+    );
+    const artists = extractArray(artistsResp.data, ["artists", "results", "data", "items"]);
+    if (isDebug) {
+      return new Response(
+        JSON.stringify(
+          {
+            releasesFetch: { ok: releasesResp.ok, status: releasesResp.status, error: releasesResp.error, count: releases.length },
+            artistsFetch: { ok: artistsResp.ok, status: artistsResp.status, error: artistsResp.error, count: artists.length },
+            sampleRelease: releases[0] || null
+          },
+          null,
+          2
+        ),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json; charset=utf-8" }
+        }
+      );
     }
     const urls = /* @__PURE__ */ new Map();
     const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
@@ -56,7 +102,7 @@ async function onRequestGet() {
       priority: "1.0"
     });
     for (const artist of artists) {
-      const name = artist.name || artist.artistName || artist.stageName;
+      const name = artist.name || artist.artistName || artist.artist_name || artist.stageName;
       if (!name) continue;
       const artistSlug = slugify(name);
       const loc = `${SITE_ORIGIN}/${artistSlug}/`;
@@ -92,13 +138,26 @@ async function onRequestGet() {
         changefreq: "weekly",
         priority: "0.85"
       });
-      let tracks = release.tracks || [];
+      let tracks = release.tracks;
       if (typeof tracks === "string") {
         try {
           tracks = JSON.parse(tracks);
         } catch (_) {
           tracks = [];
         }
+      }
+      if ((!Array.isArray(tracks) || tracks.length === 0) && release.id) {
+        const detailResp = await fetchJsonWithRetry(`${API_BASE}/api/releases/${encodeURIComponent(release.id)}`, 1);
+        const fullRelease = detailResp.data?.release || detailResp.data;
+        let fullTracks = fullRelease?.tracks || [];
+        if (typeof fullTracks === "string") {
+          try {
+            fullTracks = JSON.parse(fullTracks);
+          } catch (_) {
+            fullTracks = [];
+          }
+        }
+        tracks = fullTracks;
       }
       if (Array.isArray(tracks)) {
         tracks.forEach((track, index) => {
@@ -1053,7 +1112,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-T4m1jL/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-UqVO7u/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -1085,7 +1144,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-T4m1jL/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-UqVO7u/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;
