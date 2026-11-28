@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morgann Music Lyrics — Paroles officielles</title>
+    <meta name="description"
+        content="Consultez les paroles officielles et synchronisées des sorties distribuées par Morgann Music CP.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/assets/navbar/navbar.css">
+    <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+
+<body>
+    <div id="navbar-root"></div>
+
+    <main class="container">
+        <section class="hero">
+            <div class="badge">Catalogue Officiel</div>
+            <h1>Les paroles de vos titres préférés.</h1>
+            <p>Retrouvez les textes officiels, crédits et paroles synchronisées des artistes distribués par Morgann
+                Music CP.</p>
+
+            <div class="search-wrapper">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" id="search-input" placeholder="Rechercher un titre, un artiste ou des paroles..."
+                    autocomplete="off">
+            </div>
+        </section>
+
+        <section class="section-block">
+            <div class="section-header">
+                <h2>Sorties récentes</h2>
+            </div>
+            <div class="grid-tracks" id="tracks-grid"></div>
+            <div class="empty-state" id="empty-state" hidden>
+                Aucun titre ou artiste ne correspond à votre recherche.
+            </div>
+        </section>
+
+        <section class="section-block">
+            <div class="section-header">
+                <h2>Artistes au catalogue</h2>
+            </div>
+            <div class="grid-artists" id="artists-grid"></div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2026 Morgann Music Platforms — Morgann Music Lyrics</p>
+    </footer>
+
+    <script src="/assets/navbar/navbar.js"></script>
+    <script src="/assets/js/script.js"></script>
+</body>
+
+</html>
