@@ -52,14 +52,6 @@ async function onRequest(context) {
     const releases = (releasesRes.results || []).filter(
       (r) => r.showOnMmcpCatalog !== false && r.show_on_mmcp_catalog !== 0
     );
-    const artistsRes = await env.DB.prepare(
-      `SELECT DISTINCT a.* 
-       FROM artists a
-       JOIN releases r ON (r.user_uid = a.user_uid OR LOWER(r.artist_name) = LOWER(a.name))
-       WHERE LOWER(r.status) IN ('direct', 'livr\xE9e', 'livree')
-       ORDER BY a.created_at DESC`
-    ).all();
-    const artists = artistsRes.results || [];
     const urls = /* @__PURE__ */ new Map();
     const today = formatDate(null);
     urls.set(`${baseUrl}/`, {
@@ -68,22 +60,21 @@ async function onRequest(context) {
       changefreq: "daily",
       priority: "1.0"
     });
-    for (const artist of artists) {
-      const name = artist.name || artist.artist_name;
-      if (!name) continue;
-      const artistSlug = slugify(name);
-      const loc = `${baseUrl}/${artistSlug}/`;
-      urls.set(loc, {
-        loc,
-        lastmod: formatDate(artist.updated_at || artist.created_at),
-        changefreq: "weekly",
-        priority: "0.8"
-      });
-    }
     for (const release of releases) {
       const artistName = release.artist_name || release.artistName;
       const releaseTitle = release.title;
       if (!artistName || !releaseTitle) continue;
+      let tracks = release.tracks || [];
+      if (typeof tracks === "string") {
+        try {
+          tracks = JSON.parse(tracks);
+        } catch (_) {
+          tracks = [];
+        }
+      }
+      if (!Array.isArray(tracks)) continue;
+      const tracksWithLyrics = tracks.map((track, index) => ({ track, index })).filter(({ track }) => trackHasLyrics(track));
+      if (tracksWithLyrics.length === 0) continue;
       const artistSlug = slugify(artistName);
       const releaseSlug = slugify(releaseTitle);
       const lastmod = formatDate(
@@ -105,26 +96,15 @@ async function onRequest(context) {
         changefreq: "weekly",
         priority: "0.85"
       });
-      let tracks = release.tracks || [];
-      if (typeof tracks === "string") {
-        try {
-          tracks = JSON.parse(tracks);
-        } catch (_) {
-          tracks = [];
-        }
-      }
-      if (Array.isArray(tracks)) {
-        tracks.forEach((track, index) => {
-          if (!trackHasLyrics(track)) return;
-          const trackTitle = track.title || track.name || `Piste ${index + 1}`;
-          const trackSlug = slugify(trackTitle);
-          const trackLoc = `${baseUrl}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
-          urls.set(trackLoc, {
-            loc: trackLoc,
-            lastmod,
-            changefreq: "monthly",
-            priority: "0.9"
-          });
+      for (const { track, index } of tracksWithLyrics) {
+        const trackTitle = track.title || track.name || `Piste ${index + 1}`;
+        const trackSlug = slugify(trackTitle);
+        const trackLoc = `${baseUrl}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
+        urls.set(trackLoc, {
+          loc: trackLoc,
+          lastmod,
+          changefreq: "monthly",
+          priority: "0.9"
         });
       }
     }
