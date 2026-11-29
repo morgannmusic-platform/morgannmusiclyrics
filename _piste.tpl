@@ -1455,7 +1455,7 @@
                 const nx = ent[i + 1];
                 const e = nx ? Math.min(nx.t, en.t + Math.max(6, en.text.length * 0.15)) : en.t + 6;
                 const sy = en.text.split(/\s+/).map((w, k, arr) => ({ text: w, b: en.t, e, dur: e - en.t, sp: k < arr.length - 1, brk: true }));
-                groups.push({ main: { b: en.t, e, words: sy.map(s => [s]), lineOnly: true, sylls: sy }, bgs: [], right: false, b: en.t, e });
+                groups.push({ main: { b: en.t, e, words: sy.map(s => [s]), lineOnly: true, lrc: true, sylls: sy }, bgs: [], right: false, b: en.t, e });
             });
             return groups;
         }
@@ -1479,7 +1479,7 @@
 
         function elLigne(line, cls) {
             const el = document.createElement("div");
-            el.className = `ln ${cls}${line.lineOnly ? " lineonly" : ""}`;
+            el.className = `ln ${cls}${line.lineOnly ? " lineonly" : ""}${line.lrc ? " lrc" : ""}`;
             line.el = el; line.hot = false;
             let wi = 0;
             line.words.forEach((w, k) => {
@@ -1502,7 +1502,7 @@
                     } else {
                         const sp = document.createElement("span");
                         sp.className = "syl"; sp.textContent = s.text; sp.dataset.t = s.text;
-                        if (line.lineOnly) { sp.style.setProperty("--p", "1"); sp.style.setProperty("--wi", wi++); }
+                        if (line.lineOnly) { sp.style.setProperty("--p", "1"); if (!line.lrc) sp.style.setProperty("--wi", wi++); }
                         s.el = sp;
                         wEl.appendChild(sp);
                     }
