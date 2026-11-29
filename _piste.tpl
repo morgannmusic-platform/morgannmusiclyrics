@@ -30,6 +30,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="/assets/navbar/navbar.css">
     <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/amll/amll-lyric-player.css">
 
     <style>
         body {
@@ -354,7 +355,7 @@
         }
 
         /* =========================================================
-           OVERLAY LECTEUR PAROLES SYNCHRONISÉES (LRC / TTML)
+           OVERLAY LECTEUR PAROLES SYNCHRONISÉES (AMLL-LIKE ENGINE)
            ========================================================= */
         .lyrics-overlay {
             position: fixed;
@@ -388,7 +389,8 @@
             top: -8%;
             width: 116%;
             height: 116%;
-            filter: blur(40px) saturate(1.2);
+            filter: blur(42px) saturate(1.25);
+            transform: translateZ(0);
         }
 
         .lyrics-header {
@@ -459,8 +461,19 @@
             box-sizing: border-box;
             overflow: hidden;
             touch-action: none;
-            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 9%, #000 84%, transparent 100%);
-            mask-image: linear-gradient(to bottom, transparent 0%, #000 9%, #000 84%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 84%, transparent 100%);
+        }
+
+        /* Mode AMLL : le lecteur gère lui-même sa mise en page et son scroll */
+        .lyrics-body.amll {
+            touch-action: none;
+        }
+
+        .lyrics-body.amll .amll-lyric-player {
+            font-family: inherit;
+            font-weight: 800;
+            --amll-lp-color: #fff;
         }
 
         .lyrics-body.plain {
@@ -487,6 +500,7 @@
             bottom: 0;
         }
 
+        /* Animations GPU uniquement : transform & opacity pilotés par JS Spring Physics */
         .lg {
             --fs: clamp(27px, 4.6vw, 42px);
             position: absolute;
@@ -498,12 +512,9 @@
             border-radius: 16px;
             cursor: pointer;
             transform-origin: left center;
-            filter: blur(var(--b, 0px));
             backface-visibility: hidden;
-            will-change: transform, filter;
-            transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--td, 0s),
-                filter 0.5s ease,
-                background-color 0.25s ease;
+            will-change: transform, opacity;
+            transition: background-color 0.22s ease;
         }
 
         .lg.right {
@@ -514,23 +525,20 @@
         }
 
         .lg:hover {
-            background-color: rgba(255, 255, 255, 0.07);
+            background-color: rgba(255, 255, 255, 0.08);
             filter: none !important;
-        }
-
-        .lyrics-track.no-anim .lg {
-            transition: none !important;
+            opacity: 1 !important;
         }
 
         .lyrics-body.user-scrolling .lg {
             filter: none !important;
-            transition: transform 0.14s linear, background-color 0.25s ease !important;
+            opacity: 0.92 !important;
         }
 
         .ln {
-            --dim: rgba(255, 255, 255, 0.3);
+            --dim: rgba(255, 255, 255, 0.32);
             font-weight: 800;
-            line-height: 1.22;
+            line-height: 1.24;
             letter-spacing: -0.015em;
         }
 
@@ -547,7 +555,7 @@
             display: grid;
             grid-template-rows: 0fr;
             opacity: 0;
-            transition: grid-template-rows 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+            transition: grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
         }
 
         .lg.bg-open .lg-bgwrap {
@@ -561,10 +569,10 @@
         }
 
         .ln.bg {
-            --dim: rgba(255, 255, 255, 0.26);
+            --dim: rgba(255, 255, 255, 0.28);
             font-size: calc(var(--fs) * 0.62);
             font-weight: 700;
-            padding: 10px 4px 4px;
+            padding: 8px 2px 2px;
         }
 
         .w {
@@ -572,6 +580,7 @@
             white-space: nowrap;
         }
 
+        /* Zéro transition CSS sur .syl/.ch pour éviter les conflits avec rAF */
         .syl,
         .ch {
             position: relative;
@@ -580,17 +589,12 @@
             color: var(--dim);
             transform: translate3d(0, calc(var(--ly, 0) * -1em), 0) scale(var(--sc, 1));
             transform-origin: 50% 75%;
-            transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
         }
 
         .sylw {
             display: inline-block;
             white-space: pre;
-        }
-
-        .ln.hot .syl,
-        .ln.hot .ch {
-            transition: none;
         }
 
         .syl::after,
@@ -602,20 +606,20 @@
             white-space: pre;
             color: transparent;
             pointer-events: none;
-            background-image: linear-gradient(90deg, #fff 0%, #fff 44%, rgba(255, 255, 255, 0) 56%, rgba(255, 255, 255, 0) 100%);
+            background-image: linear-gradient(90deg, #fff 0%, #fff 46%, rgba(255, 255, 255, 0) 56%, rgba(255, 255, 255, 0) 100%);
             background-size: 250% 100%;
             background-repeat: no-repeat;
             background-position-x: calc((1 - var(--p, 0)) * 100%);
             -webkit-background-clip: text;
             background-clip: text;
             opacity: 0;
-            transition: opacity 0.5s ease;
+            transition: opacity 0.35s ease;
         }
 
         .ln.hot .syl::after,
         .ln.hot .ch::after {
             opacity: 1;
-            transition: opacity 0.12s ease;
+            transition: opacity 0.1s ease;
         }
 
         .ln.bg.hot .syl::after,
@@ -624,7 +628,7 @@
         }
 
         .ln.lineonly.hot .syl::after {
-            transition: opacity 0.3s ease calc(min(var(--wi, 0), 10) * 40ms);
+            transition: opacity 0.28s ease calc(min(var(--wi, 0), 10) * 35ms);
         }
 
         .lg.dots {
@@ -640,7 +644,7 @@
             align-items: center;
             height: 56px;
             opacity: 0;
-            transition: opacity 0.4s ease;
+            transition: opacity 0.35s ease;
         }
 
         .lg.dots.open .dots-in {
@@ -724,7 +728,6 @@
             height: 100%;
             background: linear-gradient(90deg, var(--accent-lime), var(--accent-pink));
             width: 0%;
-            transition: width 0.1s linear;
         }
 
         .btn-play-pause {
@@ -826,6 +829,8 @@
     </footer>
 
     <script src="/assets/navbar/navbar.js"></script>
+    <!-- Lecteur de paroles : Apple Music-like Lyrics (AMLL), AGPL-3.0, https://github.com/amll-dev/applemusic-like-lyrics -->
+    <script src="/assets/amll/amll-lyric-player.js"></script>
     <script>
         const API_BASE = "https://api.worker.mm-cp.uk";
 
@@ -1275,11 +1280,11 @@
                 }
             });
             a.addEventListener("timeupdate", majBarre);
-            a.addEventListener("play", () => a === lecteurActif && setPlayIcon(true));
-            a.addEventListener("pause", () => a === lecteurActif && setPlayIcon(false));
-            a.addEventListener("ended", () => setPlayIcon(false));
+            a.addEventListener("play", () => { if (a === lecteurActif) { setPlayIcon(true); if (AP) AP.resume(); } });
+            a.addEventListener("pause", () => { if (a === lecteurActif) { setPlayIcon(false); if (AP) AP.pause(); } });
+            a.addEventListener("ended", () => { setPlayIcon(false); if (AP) AP.pause(); });
 
-            if (cors && L) brancherAnalyseur(a);
+            if (cors && (L || AP)) brancherAnalyseur(a);
             a.play().catch((e) => console.log("Autoplay bloqué :", e));
         }
 
@@ -1299,6 +1304,7 @@
             const rect = e.currentTarget.getBoundingClientRect();
             lecteurActif.currentTime = ((e.clientX - rect.left) / rect.width) * lecteurActif.duration;
             horloge.ct = -1;
+            if (AP) { AP.setCurrentTime(lecteurActif.currentTime * 1000, true); AP.resetScroll(); }
         };
 
         function formatTime(secs) {
@@ -1308,17 +1314,24 @@
         }
 
         /* =========================================================
-           MOTEUR PAROLES SYNCHRONISÉES (LRC / TTML)
+           MOTEUR PAROLES SYNCHRONISÉES (SPRING PHYSICS + GPU CULLING)
            ========================================================= */
-        const LEAD = 0.32, GAP_INTERLUDE = 4.5, DOTS_H = 56, PAD = 20, SYNC = 0;
-        const BLUR = [0, 1.1, 1.9, 2.6, 3.2, 3.8];
+        const LEAD = 0.28, GAP_INTERLUDE = 4.5, DOTS_H = 56, PAD = 20, SYNC = 0;
+        const BLUR = [0, 1.1, 1.9, 2.7, 3.4, 4.0];
         const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
         const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
         let L = null, ouvert = false, rafId = null, seekEnAttente = null;
+        let AP = null, APlines = null;
         const horloge = { ct: -1, perf: 0, last: 0 };
         const ana = { ctx: null, node: null, src: null, freq: null, ok: false, bass: 0, beat: 0, hit: false, peak: 0.3, prev: 0, fluxAvg: 0.01, lastBeat: 0 };
 
-        const gAttr = (el, n) => { for (const a of el.attributes) if (a.localName === n || a.name === n) return a.value; return null; };
+        const gAttr = (el, n) => {
+            if (!el || !el.attributes) return null;
+            for (const a of el.attributes) {
+                if (a.localName === n || a.name === n || a.name.endsWith(":" + n)) return a.value;
+            }
+            return null;
+        };
 
         function parseTime(v) {
             if (v == null) return null;
@@ -1334,7 +1347,11 @@
         function collecter(node, ctx, out) {
             node.childNodes.forEach(c => {
                 if (c.nodeType === 3) {
-                    out.push(c.nodeValue.trim() ? { text: c.nodeValue, b: ctx.b, e: ctx.e, bg: ctx.bg } : { ws: true });
+                    if (c.nodeValue.trim()) {
+                        out.push({ text: c.nodeValue, b: ctx.b, e: ctx.e, bg: ctx.bg });
+                    } else if (c.nodeValue.length > 0) {
+                        out.push({ ws: true });
+                    }
                 } else if (c.nodeType === 1) {
                     const n = c.localName.toLowerCase();
                     if (n === "br") { out.push({ ws: true }); return; }
@@ -1362,6 +1379,7 @@
                 const timed = t.b != null && t.e != null;
                 let acc = 0, cur = t.b;
                 parts.forEach((p, i) => {
+                    if (!p) return;
                     acc += p.length;
                     const e = timed ? t.b + (t.e - t.b) * (acc / total) : null;
                     out.push({ text: p, b: cur, e, bg: t.bg, sp: i < parts.length - 1 || txt.endsWith(" ") });
@@ -1410,7 +1428,8 @@
             const entries = [];
             [...doc.getElementsByTagNameNS("*", "p")].forEach(p => {
                 const pB = parseTime(gAttr(p, "begin")), pE = parseTime(gAttr(p, "end"));
-                const ag = gAttr(p, "agent");
+                // Hérite de ttm:agent depuis <p> ou un <div> parent
+                const ag = gAttr(p, "agent") || (p.parentElement ? gAttr(p.parentElement, "agent") : null);
                 if (!left && ag) left = ag;
                 const standalone = gAttr(p, "role") === "x-bg";
                 const raw = [];
@@ -1486,26 +1505,12 @@
                 const wEl = document.createElement("span");
                 wEl.className = "w";
                 w.forEach(s => {
-                    const chars = Array.from(s.text);
-                    s.p = -1; s.ly = 0; s.on = false;
-                    if (!line.lineOnly && (s.dur0 || s.dur) >= 1 && chars.length >= 2 && chars.length <= 14) {
-                        const sw = document.createElement("span");
-                        sw.className = "sylw";
-                        s.chars = chars.map(ch => {
-                            const c = document.createElement("span");
-                            c.className = "ch"; c.textContent = ch; c.dataset.t = ch;
-                            sw.appendChild(c);
-                            return { el: c, p: -1, ly: 0, sc: 1, gs: "" };
-                        });
-                        s.amp = clamp(((s.dur0 || s.dur) - 0.6) / 1.4, 0.5, 1);
-                        wEl.appendChild(sw);
-                    } else {
-                        const sp = document.createElement("span");
-                        sp.className = "syl"; sp.textContent = s.text; sp.dataset.t = s.text;
-                        if (line.lineOnly) { sp.style.setProperty("--p", "1"); if (!line.lrc) sp.style.setProperty("--wi", wi++); }
-                        s.el = sp;
-                        wEl.appendChild(sp);
-                    }
+                    s.p = -1; s.ly = 0; s.sc = 1; s.on = false;
+                    const sp = document.createElement("span");
+                    sp.className = "syl"; sp.textContent = s.text; sp.dataset.t = s.text;
+                    if (line.lineOnly) { sp.style.setProperty("--p", "1"); if (!line.lrc) sp.style.setProperty("--wi", wi++); }
+                    s.el = sp;
+                    wEl.appendChild(sp);
                 });
                 line.el.appendChild(wEl);
                 if (w[w.length - 1].sp && k < line.words.length - 1) el.appendChild(document.createTextNode(" "));
@@ -1537,7 +1542,8 @@
         }
 
         function mesurer() {
-            L.anchor = Math.max(70, Math.round(L.box.clientHeight * 0.3));
+            L.viewH = L.box.clientHeight || window.innerHeight;
+            L.anchor = Math.max(70, Math.round(L.viewH * 0.3));
             for (const g of L.groups) if (g.type !== "dots") {
                 g.hM = g.main.el.offsetHeight;
                 g.hB = g.bgInner ? g.bgInner.scrollHeight : 0;
@@ -1552,16 +1558,82 @@
             }
         }
 
-        function appliquer() {
-            const gs = L.groups, base = gs[L.base] ? gs[L.base].y : 0;
+        /* Simulation physique à ressort (Spring Physics) + Culling GPU hors-écran */
+        function animerRessort(dt, instant) {
+            if (!L) return;
+            const gs = L.groups;
+            L.since = (L.since || 0) + dt;
+            const base = gs[L.base] ? gs[L.base].y : 0;
+            const viewH = L.viewH || 800;
+
             gs.forEach((g, i) => {
+                const targetY = g.y - base + L.anchor + L.off;
                 const calm = g.hot || g.type === "dots";
-                g.el.style.transform = `translate3d(0,${(g.y - base + L.anchor + L.off).toFixed(1)}px,0) scale(${calm ? 1 : 0.965})`;
-                const b = calm ? 0 : BLUR[Math.min(Math.abs(i - L.target), BLUR.length - 1)];
-                if (b !== g.bl) { g.bl = b; g.el.style.setProperty("--b", b + "px"); }
-                g.el.style.setProperty("--td", L.stagger && i >= L.target ? Math.min(i - L.target, 7) * 0.045 + "s" : "0s");
+                const targetSc = calm ? 1 : 0.965;
+
+                if (instant || g.curY === undefined) {
+                    g.curY = targetY; g.goal = targetY;
+                    g.velY = 0;
+                    g.curSc = targetSc;
+                } else if (L.user) {
+                    // Réponse directe au doigt/molette
+                    g.curY += (targetY - g.curY) * Math.min(1, dt * 24);
+                    g.velY = 0;
+                    g.curSc += (targetSc - g.curSc) * Math.min(1, dt * 14);
+                } else {
+                    // Cascade : chaque ligne suivante démarre un peu après la précédente
+                    const d = i - L.target;
+                    const delay = d > 0 ? Math.min(d, 7) * 0.05 : 0;
+                    if (L.since >= delay || g.goal === undefined) g.goal = targetY;
+                    // Ressort doux, quasi critique (pas de saut ni de rebond brusque)
+                    const stiffness = 105 - Math.min(Math.max(d, 0), 7) * 6;
+                    const damping = 2 * Math.sqrt(stiffness) * 0.98;
+                    const force = (g.goal - g.curY) * stiffness - g.velY * damping;
+                    g.velY += force * dt;
+                    g.curY += g.velY * dt;
+                    g.curSc += (targetSc - g.curSc) * Math.min(1, dt * 6);
+                }
+
+                // CULLING GPU : On n'applique ni transform ni blur aux lignes invisibles hors écran
+                const isVisible = g.curY > -260 && g.curY < viewH + 220;
+                if (!isVisible) {
+                    if (g.vis !== false) {
+                        g.vis = false;
+                        g.el.style.visibility = "hidden";
+                        g.el.style.filter = "none";
+                        g.bl = -1;
+                    }
+                    return;
+                }
+
+                if (g.vis !== true) {
+                    g.vis = true;
+                    g.el.style.visibility = "visible";
+                }
+
+                g.el.style.transform = `translate3d(0,${g.curY.toFixed(2)}px,0) scale(${g.curSc.toFixed(4)})`;
+
+                // Flou dynamique limité uniquement aux lignes visibles à l'écran
+                const dist = Math.abs(i - L.target);
+                const bT = calm ? 0 : BLUR[Math.min(dist, BLUR.length - 1)];
+                const oT = calm ? 1 : Math.max(0.45, 1 - dist * 0.08);
+                if (g.cb === undefined || instant) { g.cb = bT; g.co = oT; }
+                else {
+                    const k = 1 - Math.exp(-dt * 5);
+                    g.cb += (bT - g.cb) * k;
+                    g.co += (oT - g.co) * k;
+                }
+                const b = Math.round(g.cb * 10) / 10;
+                if (b !== g.bl) {
+                    g.bl = b;
+                    g.el.style.filter = b > 0 ? `blur(${b}px)` : "none";
+                }
+                const op = Math.round(g.co * 100) / 100;
+                if (op !== g.op) {
+                    g.op = op;
+                    g.el.style.opacity = op.toFixed(2);
+                }
             });
-            L.stagger = false;
         }
 
         function impulsion(v) { ana.beat = Math.max(ana.beat, v); ana.hit = true; }
@@ -1578,32 +1650,18 @@
                     if (!ana.ok && lecteurActif && !lecteurActif.paused) impulsion(s.dur > 0.5 ? 0.9 : 0.55);
                 } else if (r <= 0) s.on = false;
                 if (line.lineOnly) continue;
-                if (s.chars) {
-                    const n = s.chars.length, sig = clamp(n * 0.22, 0.9, 1.5), front = clamp(r, -1, 3) * n;
-                    s.chars.forEach((c, i) => {
-                        const lp = clamp(front - i, 0, 1);
-                        const d = (i + 0.5 - front) / sig, w = Math.exp(-d * d) * s.amp;
-                        setN(c, "p", c.el, "--p", lp, 0.003);
-                        setN(c, "ly", c.el, "--ly", 0.03 * lp * lp * (3 - 2 * lp) + 0.13 * w, 0.0015);
-                        setN(c, "sc", c.el, "--sc", 1 + 0.1 * w, 0.0015);
-                        const ga = 0.8 * w > 0.03 ? (0.8 * w).toFixed(2) : "";
-                        if (ga !== c.gs) { c.gs = ga; c.el.style.filter = ga ? `drop-shadow(0 0 .22em rgba(255,255,255,${ga})) drop-shadow(0 0 .6em rgba(255,255,255,${(ga * 0.55).toFixed(2)}))` : ""; }
-                    });
-                } else {
-                    setN(s, "p", s.el, "--p", clamp(r, 0, 1), 0.003);
-                    const u = clamp(r, 0, 1);
-                    setN(s, "ly", s.el, "--ly", 0.05 * u * u * (3 - 2 * u), 0.0015);
-                }
+                const u = clamp(r, 0, 1), sm = u * u * (3 - 2 * u);
+                setN(s, "p", s.el, "--p", u, 0.002);
+                setN(s, "ly", s.el, "--ly", 0.045 * sm, 0.001);
             }
         }
 
         function reposer(line) {
             for (const s of line.sylls) {
-                if (s.chars) s.chars.forEach(c => {
-                    c.el.style.setProperty("--ly", 0); c.el.style.setProperty("--sc", 1); c.el.style.filter = "";
-                    c.ly = 0; c.sc = 1; c.gs = "";
-                });
-                else if (s.el) { s.el.style.setProperty("--ly", 0); s.ly = 0; }
+                if (s.el) {
+                    s.el.style.setProperty("--ly", 0); s.el.style.setProperty("--sc", 1);
+                    s.ly = 0; s.sc = 1;
+                }
             }
         }
 
@@ -1615,13 +1673,16 @@
             g.dotsEl.style.transform = `scale(${sc.toFixed(3)})`;
         }
 
-        function majParoles(t) {
+        function majParoles(t, dt) {
             const gs = L.groups;
-            let relay = false, dirty = L.dirty;
-            L.dirty = false;
+            let relay = false;
             let target = 0;
             for (let i = 0; i < gs.length && t >= gs[i].b - LEAD; i++) target = i;
-            if (target !== L.target) { L.target = target; if (!L.user) L.base = target; L.stagger = true; dirty = true; }
+            if (target !== L.target) {
+                L.target = target;
+                if (!L.user) L.base = target;
+                L.since = 0;
+            }
             for (const g of gs) {
                 if (g.type === "dots") {
                     const o = t >= g.b && t <= g.e;
@@ -1636,10 +1697,11 @@
                     if (h) { majMots(ln, t); hot = true; }
                     if (k > 0 && t >= ln.b - 0.3 && t <= ln.e + 0.45) bgOpen = true;
                 });
-                if (hot !== g.hot) { g.hot = hot; dirty = true; }
+                g.hot = hot;
                 if (bgOpen !== g.bgOpen) { g.bgOpen = bgOpen; g.el.classList.toggle("bg-open", bgOpen); relay = true; }
             }
-            if (relay || dirty) { relayout(); appliquer(); }
+            if (relay) relayout();
+            animerRessort(dt, false);
         }
 
         function tempsAudio() {
@@ -1674,12 +1736,11 @@
             const gs = L.groups, base = gs[L.base].y;
             L.off = clamp(L.off + dy, -(gs[gs.length - 1].y - base), base - gs[0].y);
             L.box.classList.add("user-scrolling");
-            appliquer();
             L.ut = setTimeout(() => {
                 if (!L) return;
-                L.user = false; L.off = 0; L.base = L.target; L.stagger = true; L.dirty = true;
+                L.user = false; L.off = 0; L.base = L.target;
                 L.box.classList.remove("user-scrolling");
-            }, 3000);
+            }, 2600);
         }
 
         const overlayEl = document.getElementById("lyrics-overlay");
@@ -1831,7 +1892,11 @@
             const dt = clamp((now - dernierFrame) / 1000, 0.001, 0.05);
             dernierFrame = now;
             majAnalyse(dt, now);
-            if (L) majParoles(tempsAudio() + SYNC);
+            if (L) majParoles(tempsAudio() + SYNC, dt);
+            if (AP) {
+                if (lecteurActif) AP.setCurrentTime(lecteurActif.currentTime * 1000);
+                AP.update(dt * 1000);
+            }
             dessinerFond(dt);
             coverEl.style.transform = `scale(${(1 + ana.beat * 0.04 + ana.bass * 0.02).toFixed(3)})`;
             rafId = requestAnimationFrame(boucle);
@@ -1840,22 +1905,78 @@
         function arreterParoles() {
             if (L) { clearTimeout(L.ut); clearTimeout(L.rt); L.ro && L.ro.disconnect(); }
             L = null;
+            if (AP) {
+                try { const el = AP.getElement(); AP.dispose(); el && el.remove(); } catch (e) { }
+                AP = null; APlines = null;
+            }
+        }
+
+        /* ---- Lecteur AMLL (Apple Music-like Lyrics) ---- */
+        /* Le parseur AMLL ignore les <p> sans itunes:key : on les ajoute si besoin */
+        function normaliserTtml(raw) {
+            let n = 0;
+            let x = String(raw).replace(/<p(\s[^>]*?)?(\/?)>/g, (m, attrs, sl) => {
+                attrs = attrs || "";
+                return /itunes:key\s*=/.test(attrs) ? m : `<p${attrs} itunes:key="L${++n}"${sl}>`;
+            });
+            if (!/xmlns:itunes\s*=/.test(x)) x = x.replace(/<tt(\s)/, '<tt xmlns:itunes="http://music.apple.com/lyric-ttml-internal"$1');
+            return x;
+        }
+
+        function lignesAMLL(fmt, raw) {
+            if (!window.AMLL) return null;
+            try {
+                if (fmt === "ttml") {
+                    const r = window.AMLL.parseTTML(normaliserTtml(raw));
+                    return r && r.lines && r.lines.length ? r.lines : null;
+                }
+                if (fmt === "lrc") {
+                    const gs = parserLrc(raw);
+                    if (!gs.length) return null;
+                    return gs.map(g => ({
+                        words: [{ word: g.main.sylls.map(s => s.text).join(" "), startTime: Math.round(g.b * 1000), endTime: Math.round(g.e * 1000) }],
+                        translatedLyric: "", romanLyric: "",
+                        startTime: Math.round(g.b * 1000), endTime: Math.round(g.e * 1000),
+                        isBG: false, isDuet: false
+                    }));
+                }
+            } catch (e) { console.warn("AMLL indisponible, moteur de secours :", e); }
+            return null;
+        }
+
+        function seekAMLL(ms) {
+            if (!audioUrlCourante) return;
+            const t = Math.max(0, ms / 1000 - 0.05);
+            if (!lecteurActif) { seekEnAttente = t; lancerAudio(audioUrlCourante, true); return; }
+            lecteurActif.currentTime = t;
+            horloge.ct = -1; horloge.last = 0;
+            if (AP) { AP.setCurrentTime(t * 1000, true); AP.resetScroll(); }
+            if (lecteurActif.paused) lecteurActif.play().catch(() => { });
+        }
+
+        function demarrerAMLL(box, lignes) {
+            box.classList.add("amll");
+            AP = new window.AMLL.LyricPlayer();
+            APlines = lignes;
+            box.appendChild(AP.getElement());
+            AP.setLyricLines(lignes, 0);
+            AP.addEventListener("line-click", e => {
+                const l = APlines && APlines[e.lineIndex];
+                if (l) seekAMLL(l.startTime);
+            });
+            AP.update(0);
         }
 
         function construire(groups, box) {
             const track = document.createElement("div");
-            track.className = "lyrics-track no-anim";
+            track.className = "lyrics-track";
             box.appendChild(track);
             groups.forEach(g => { g.el = elGroupe(g); g.hot = false; g.open = false; g.bgOpen = false; g.bl = -1; track.appendChild(g.el); });
-            L = { groups, box, track, target: 0, base: 0, off: 0, user: false, stagger: false, dirty: true, anchor: 100 };
-            mesurer(); relayout(); appliquer();
-            requestAnimationFrame(() => requestAnimationFrame(() => track.classList.remove("no-anim")));
+            L = { groups, box, track, target: 0, base: 0, off: 0, user: false, anchor: 100, viewH: 800 };
+            mesurer(); relayout(); animerRessort(0.016, true);
             const refit = () => {
                 if (!L || L.track !== track) return;
-                track.classList.add("no-anim");
-                mesurer(); relayout(); appliquer();
-                clearTimeout(L.rt);
-                L.rt = setTimeout(() => track.classList.remove("no-anim"), 150);
+                mesurer(); relayout(); animerRessort(0.016, true);
             };
             L.ro = new ResizeObserver(refit);
             L.ro.observe(box);
@@ -1880,9 +2001,10 @@
             box.className = "lyrics-body";
 
             const fmt = detecterFormatParoles(parolesBrutes);
-            const groups = (fmt === "ttml" ? parserTtml(parolesBrutes) : (fmt === "lrc" ? parserLrc(parolesBrutes) : [])).sort((a, b) => a.b - b.b);
+            const lignes = lignesAMLL(fmt, parolesBrutes);
+            const groups = lignes ? [] : (fmt === "ttml" ? parserTtml(parolesBrutes) : (fmt === "lrc" ? parserLrc(parolesBrutes) : [])).sort((a, b) => a.b - b.b);
 
-            if (!groups.length) {
+            if (!lignes && !groups.length) {
                 box.classList.add("plain");
                 const d = document.createElement("div");
                 d.className = "plain-text";
@@ -1894,12 +2016,14 @@
             document.body.style.overflow = "hidden";
             ajusterFond();
 
-            if (groups.length) construire(avecInterludes(groups), box);
+            if (lignes) demarrerAMLL(box, lignes);
+            else if (groups.length) construire(avecInterludes(groups), box);
 
             if (audioUrlCourante && !lecteurActif) {
                 lancerAudio(audioUrlCourante, true);
-            } else if (L && lecteurActif) {
+            } else if ((L || AP) && lecteurActif) {
                 brancherAnalyseur(lecteurActif);
+                if (AP && lecteurActif.paused) AP.pause();
             }
             if (ana.ctx && ana.ctx.state === "suspended") ana.ctx.resume();
 
