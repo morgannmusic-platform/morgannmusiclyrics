@@ -322,8 +322,8 @@ export async function onRequest(context) {
             tracks.length === 1 || (String(release.type || "").toLowerCase() === "single" && tracks.length <= 1);
 
         const pageTitle = isSingleTrackRelease
-            ? `${displayReleaseTitle} de ${artistName} sur Morgann Music Lyrics`
-            : `${displayTrackTitle} de ${displayReleaseTitle} de ${artistName} sur Morgann Music Lyrics`;
+            ? `Paroles de ${displayReleaseTitle} de ${artistName} sur Morgann Music Lyrics`
+            : `Paroles de ${displayTrackTitle} (${displayReleaseTitle}) de ${artistName} sur Morgann Music Lyrics`;
 
         const rawLyrics = isObj
             ? String(track.lyricsText || track.lyrics_text || track.lyrics || track.paroles || "").trim()
@@ -385,3 +385,6 @@ export async function onRequest(context) {
         return baseResponse;
     }
 }
+```[cite: 1]
+
+*(Pense aussi à vérifier que le JS côté client dans `_piste.tpl` ne réécrit pas `document.title` avec l'ancien format au chargement de la page).*
