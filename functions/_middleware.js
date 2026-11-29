@@ -385,6 +385,3 @@ export async function onRequest(context) {
         return baseResponse;
     }
 }
-```[cite: 1]
-
-*(Pense aussi à vérifier que le JS côté client dans `_piste.tpl` ne réécrit pas `document.title` avec l'ancien format au chargement de la page).*
