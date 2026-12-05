@@ -450,6 +450,42 @@
             background: rgba(255, 255, 255, 0.26);
         }
 
+        .lyrics-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .lyrics-trad-btn {
+            display: none;
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+            border: none;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 18px;
+            font-size: 13px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .lyrics-trad-btn.dispo {
+            display: inline-flex;
+        }
+
+        .lyrics-trad-btn:hover {
+            background: rgba(255, 255, 255, 0.26);
+        }
+
+        .lyrics-trad-btn.actif {
+            background: #fff;
+            color: #111;
+        }
+
         .lyrics-body {
             position: relative;
             z-index: 2;
@@ -806,7 +842,11 @@
                     <p id="lyrics-modal-artist">Artiste</p>
                 </div>
             </div>
-            <button class="lyrics-close-btn" onclick="fermerParoles()">✕</button>
+            <div class="lyrics-header-actions">
+                <button id="lyrics-trad-btn" class="lyrics-trad-btn" type="button" onclick="basculerTraduction()"
+                    aria-pressed="false" title="Afficher la traduction">Trad</button>
+                <button class="lyrics-close-btn" onclick="fermerParoles()">✕</button>
+            </div>
         </div>
         <div class="lyrics-body" id="lyrics-container-box"></div>
     </div>
@@ -1322,6 +1362,7 @@
         const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
         let L = null, ouvert = false, rafId = null, seekEnAttente = null;
         let AP = null, APlines = null;
+        let APlinesTrad = null, tradActive = false;
         const horloge = { ct: -1, perf: 0, last: 0 };
         const ana = { ctx: null, node: null, src: null, freq: null, ok: false, bass: 0, beat: 0, hit: false, peak: 0.3, prev: 0, fluxAvg: 0.01, lastBeat: 0 };
 
@@ -1903,11 +1944,12 @@
         }
 
         function arreterParoles() {
+            majBoutonTrad(false);
             if (L) { clearTimeout(L.ut); clearTimeout(L.rt); L.ro && L.ro.disconnect(); }
             L = null;
             if (AP) {
                 try { const el = AP.getElement(); AP.dispose(); el && el.remove(); } catch (e) { }
-                AP = null; APlines = null;
+                AP = null; APlines = null; APlinesTrad = null;
             }
         }
 
@@ -1954,12 +1996,46 @@
             if (lecteurActif.paused) lecteurActif.play().catch(() => { });
         }
 
+        /* ---- Traductions : masquées par défaut, affichées via le bouton « Trad » ---- */
+        function majBoutonTrad(dispo) {
+            const b = document.getElementById("lyrics-trad-btn");
+            if (!b) return;
+            b.classList.toggle("dispo", !!dispo);
+            b.classList.toggle("actif", !!dispo && tradActive);
+            b.setAttribute("aria-pressed", String(!!dispo && tradActive));
+            b.title = tradActive ? "Masquer la traduction" : "Afficher la traduction";
+        }
+
+        window.basculerTraduction = function () {
+            if (!AP || !APlinesTrad) return;
+            tradActive = !tradActive;
+            APlines = tradActive ? APlinesTrad.avec : APlinesTrad.sans;
+            const t = lecteurActif ? lecteurActif.currentTime * 1000 : 0;
+            AP.setLyricLines(APlines, t);
+            AP.setCurrentTime(t, true);
+            AP.resetScroll();
+            majBoutonTrad(true);
+        };
+
         function demarrerAMLL(box, lignes) {
             box.classList.add("amll");
             AP = new window.AMLL.LyricPlayer();
-            APlines = lignes;
+
+            const aTrad = lignes.some(l => l && l.translatedLyric && String(l.translatedLyric).trim());
+            if (aTrad) {
+                APlinesTrad = {
+                    avec: lignes,
+                    sans: lignes.map(l => Object.assign({}, l, { translatedLyric: "" }))
+                };
+                APlines = tradActive ? APlinesTrad.avec : APlinesTrad.sans;
+            } else {
+                APlinesTrad = null;
+                APlines = lignes;
+            }
+            majBoutonTrad(aTrad);
+
             box.appendChild(AP.getElement());
-            AP.setLyricLines(lignes, 0);
+            AP.setLyricLines(APlines, 0);
             AP.addEventListener("line-click", e => {
                 const l = APlines && APlines[e.lineIndex];
                 if (l) seekAMLL(l.startTime);
