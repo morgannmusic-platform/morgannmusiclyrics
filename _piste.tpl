@@ -817,6 +817,76 @@
                 display: none;
             }
         }
+
+        /* Traduction dans les paroles texte */
+        .lyrics-card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-trad-static {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 16px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+            background: var(--pill-bg);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .btn-trad-static:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-trad-static.actif {
+            background: linear-gradient(135deg, var(--accent-lime), var(--accent-pink));
+            color: #111215;
+            border-color: transparent;
+        }
+
+        .static-lyrics-body .sl-trad {
+            display: none;
+            color: var(--text-secondary);
+            font-size: 0.88em;
+            font-weight: 500;
+        }
+
+        .static-lyrics-body.show-trad .sl-trad {
+            display: block;
+        }
+
+        .static-lyrics-body.show-trad .sl {
+            margin-bottom: 0.55em;
+        }
+
+        /* Protection des paroles (dissuasif) */
+        .static-lyrics-body,
+        .lyrics-overlay {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html.protege .static-lyrics-body,
+        html.protege .lyrics-body {
+            filter: blur(16px) !important;
+        }
+
+        @media print {
+
+            .static-lyrics-body,
+            .lyrics-overlay {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 
@@ -843,8 +913,19 @@
                 </div>
             </div>
             <div class="lyrics-header-actions">
+                <button id="lyrics-fs-btn" class="lyrics-close-btn lyrics-fs-btn" type="button" onclick="basculerPleinEcran()"
+                    aria-label="Plein écran" title="Plein écran">
+                    <svg id="fs-icon-enter" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+                    </svg>
+                    <svg id="fs-icon-exit" style="display:none" width="17" height="17" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
+                    </svg>
+                </button>
                 <button id="lyrics-trad-btn" class="lyrics-trad-btn" type="button" onclick="basculerTraduction()"
-                    aria-pressed="false" title="Afficher la traduction">Trad</button>
+                    aria-pressed="false" title="Afficher la traduction">Traduction</button>
                 <button class="lyrics-close-btn" onclick="fermerParoles()">✕</button>
             </div>
         </div>
@@ -1085,6 +1166,7 @@
 
             const format = detecterFormatParoles(rawLyrics);
             const staticLyricsHtml = extraireParolesStatiquesHtml(rawLyrics, format);
+            const aTrad = format === "ttml" && parserTtml(rawLyrics).some((g) => g.tr && g.tr.length);
             const staticLyricsPlain = extraireParolesStatiquesTexte(rawLyrics, format);
 
             const canonicalUrl = `${window.location.origin}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
@@ -1183,14 +1265,28 @@
                                 <h2>Paroles</h2>
                                 <span class="lyrics-format-badge">${formatLabel}</span>
                             </div>
-                            <button type="button" class="btn-open-karaoke" onclick="ouvrirLecteurParoles()">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M9 18V5l12-2v13"></path>
-                                    <circle cx="6" cy="18" r="3"></circle>
-                                    <circle cx="18" cy="16" r="3"></circle>
-                                </svg>
-                                <span>Lecteur synchronisé</span>
-                            </button>
+                            <div class="lyrics-card-actions">
+                                ${aTrad ? `
+                                <button type="button" class="btn-trad-static" aria-pressed="false" onclick="basculerTraductionTexte(this)">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m5 8 6 6"></path>
+                                        <path d="m4 14 6-6 2-3"></path>
+                                        <path d="M2 5h12"></path>
+                                        <path d="M7 2h1"></path>
+                                        <path d="m22 22-5-10-5 10"></path>
+                                        <path d="M14 18h6"></path>
+                                    </svg>
+                                    <span>Traduction</span>
+                                </button>` : ""}
+                                <button type="button" class="btn-open-karaoke" onclick="ouvrirLecteurParoles()">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M9 18V5l12-2v13"></path>
+                                        <circle cx="6" cy="18" r="3"></circle>
+                                        <circle cx="18" cy="16" r="3"></circle>
+                                    </svg>
+                                    <span>Lecteur synchronisé</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="static-lyrics-body">${staticLyricsHtml}</div>
@@ -1270,10 +1366,11 @@
                         const mainLine = escapeHtml(g.main.sylls.map((s) => s.text + (s.sp ? " " : "")).join("").trim());
                         const bgLines = g.bgs.map((b) => {
                             const txt = escapeHtml(b.sylls.map((s) => s.text + (s.sp ? " " : "")).join("").trim());
-                            return `<span class="bg-vocal">(${txt})</span>`;
+                            return `<div class="bg-vocal">(${txt})</div>`;
                         });
-                        return [mainLine, ...bgLines].filter(Boolean).join("<br>");
-                    }).join("<br>");
+                        const trLines = (g.tr || []).map((t) => `<div class="sl-trad">${escapeHtml(t)}</div>`);
+                        return `<div class="sl">${mainLine ? `<div class="sl-main">${mainLine}</div>` : ""}${bgLines.join("")}${trLines.join("")}</div>`;
+                    }).join("");
                 }
             }
 
@@ -1461,9 +1558,37 @@
             return { b, e, words, lineOnly, sylls: s };
         }
 
+        /* Traductions d'un <p> : <span role="x-translation"> ou bloc <translations> des métadonnées iTunes */
+        function lireTraductions(p, mapTrad) {
+            const main = [], bg = [];
+            const parcourir = (node, inBg) => {
+                node.childNodes.forEach(c => {
+                    if (c.nodeType !== 1 || c.localName.toLowerCase() !== "span") return;
+                    const role = gAttr(c, "role") || "";
+                    if (role === "x-translation") {
+                        const t = c.textContent.replace(/\s+/g, " ").trim();
+                        if (t) (inBg ? bg : main).push(t);
+                        return;
+                    }
+                    parcourir(c, inBg || role === "x-bg");
+                });
+            };
+            parcourir(p, gAttr(p, "role") === "x-bg");
+            const key = gAttr(p, "key");
+            if (!main.length && !bg.length && key && mapTrad[key]) main.push(mapTrad[key]);
+            return [...main, ...bg.map(t => "(" + t + ")")];
+        }
+
         function parserTtml(xml) {
             const doc = new DOMParser().parseFromString(xml, "application/xml");
             if (doc.getElementsByTagName("parsererror").length) return [];
+            const mapTrad = {};
+            [...doc.getElementsByTagNameNS("*", "text")].forEach(t => {
+                const par = t.parentElement;
+                if (!par || par.localName.toLowerCase() !== "translation") return;
+                const k = gAttr(t, "for");
+                if (k && !(k in mapTrad)) mapTrad[k] = t.textContent.replace(/\s+/g, " ").trim();
+            });
             const agents = [...doc.getElementsByTagNameNS("*", "agent")].map(a => gAttr(a, "id")).filter(Boolean);
             let left = agents[0] || null;
             const entries = [];
@@ -1478,19 +1603,19 @@
                 const syl = versSyllabes(raw);
                 const main = faireLigne(syl.filter(x => !x.bg), pB, pE, false);
                 const bg = faireLigne(syl.filter(x => x.bg), pB, pE, true);
-                if (main || bg) entries.push({ main, bgs: bg ? [bg] : [], right: !!ag && ag !== left });
+                if (main || bg) entries.push({ main, bgs: bg ? [bg] : [], right: !!ag && ag !== left, tr: lireTraductions(p, mapTrad) });
             });
             const groups = [];
             entries.forEach((en, i) => {
                 if (!en.main) {
                     const bg = en.bgs[0], prev = groups[groups.length - 1], nx = entries[i + 1];
-                    if (prev && !prev.small && bg.b <= prev.e + 1.5 && bg.e >= prev.b - 0.3) { prev.bgs.push(bg); prev.e = Math.max(prev.e, bg.e); return; }
-                    if (nx && nx.main && bg.b >= nx.main.b - 2 && bg.b < nx.main.e) { nx.bgs.unshift(bg); return; }
-                    groups.push({ main: bg, bgs: [], small: true, right: en.right, b: bg.b, e: bg.e });
+                    if (prev && !prev.small && bg.b <= prev.e + 1.5 && bg.e >= prev.b - 0.3) { prev.bgs.push(bg); prev.tr.push(...en.tr); prev.e = Math.max(prev.e, bg.e); return; }
+                    if (nx && nx.main && bg.b >= nx.main.b - 2 && bg.b < nx.main.e) { nx.bgs.unshift(bg); nx.tr.unshift(...en.tr); return; }
+                    groups.push({ main: bg, bgs: [], tr: en.tr.slice(), small: true, right: en.right, b: bg.b, e: bg.e });
                     return;
                 }
                 groups.push({
-                    main: en.main, bgs: en.bgs, right: en.right,
+                    main: en.main, bgs: en.bgs, tr: en.tr.slice(), right: en.right,
                     b: Math.min(en.main.b, ...en.bgs.map(x => x.b)),
                     e: Math.max(en.main.e, ...en.bgs.map(x => x.e))
                 });
@@ -2112,10 +2237,97 @@
 
         window.fermerParoles = function () {
             ouvert = false;
+            if (fsActif()) quitterPleinEcran();
             arreterParoles();
             overlayEl.classList.remove("active");
             document.body.style.overflow = "";
         };
+
+        /* ---- Traduction (paroles texte) ---- */
+        window.basculerTraductionTexte = function (btn) {
+            const body = document.querySelector(".static-lyrics-body");
+            if (!body) return;
+            const on = body.classList.toggle("show-trad");
+            btn.classList.toggle("actif", on);
+            btn.setAttribute("aria-pressed", String(on));
+        };
+
+        /* ---- Plein écran du lecteur synchronisé ---- */
+        const fsBtn = document.getElementById("lyrics-fs-btn");
+        const fsRoot = document.documentElement;
+        const fsActif = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+        const fsDispo = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+        if (!fsDispo && fsBtn) fsBtn.style.display = "none"; /* ex. iPhone Safari : pas d'API plein écran */
+
+        function quitterPleinEcran() {
+            try {
+                const f = document.exitFullscreen || document.webkitExitFullscreen;
+                const r = f && f.call(document);
+                if (r && r.catch) r.catch(() => { });
+            } catch (e) { }
+        }
+
+        function majIconePleinEcran() {
+            const on = fsActif();
+            document.getElementById("fs-icon-enter").style.display = on ? "none" : "";
+            document.getElementById("fs-icon-exit").style.display = on ? "" : "none";
+            if (fsBtn) {
+                fsBtn.title = on ? "Quitter le plein écran" : "Plein écran";
+                fsBtn.setAttribute("aria-label", fsBtn.title);
+            }
+        }
+
+        window.basculerPleinEcran = function () {
+            if (fsActif()) { quitterPleinEcran(); return; }
+            try {
+                const f = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
+                const r = f && f.call(fsRoot);
+                if (r && r.catch) r.catch(() => { });
+            } catch (e) { }
+        };
+        document.addEventListener("fullscreenchange", majIconePleinEcran);
+        document.addEventListener("webkitfullscreenchange", majIconePleinEcran);
+
+        /* ---- Protection des paroles (dissuasive : le web ne permet pas de bloquer vraiment les captures) ---- */
+        const PROTEGER_AU_BLUR = true; /* floute les paroles quand la fenêtre perd le focus (outils de capture) */
+        const dansParoles = (n) => {
+            const el = n && (n.nodeType === 1 ? n : n.parentElement);
+            return !!(el && el.closest && el.closest(".static-lyrics-body, #lyrics-overlay"));
+        };
+        ["copy", "cut", "dragstart", "selectstart", "contextmenu"].forEach((ev) => {
+            document.addEventListener(ev, (e) => {
+                const sel = window.getSelection && window.getSelection();
+                if (dansParoles(e.target) || (sel && (dansParoles(sel.anchorNode) || dansParoles(sel.focusNode)))) {
+                    e.preventDefault();
+                    if (e.clipboardData) e.clipboardData.setData("text/plain", "");
+                }
+            }, true);
+        });
+
+        let protTimer = null;
+        function masquerParoles(ms) {
+            document.documentElement.classList.add("protege");
+            clearTimeout(protTimer);
+            if (ms) protTimer = setTimeout(() => document.documentElement.classList.remove("protege"), ms);
+        }
+        function demasquerParoles() {
+            clearTimeout(protTimer);
+            document.documentElement.classList.remove("protege");
+        }
+        document.addEventListener("keydown", (e) => {
+            const k = String(e.key || "").toLowerCase();
+            if (k === "printscreen" || k === "snapshot" || (e.shiftKey && e.metaKey) || ((e.ctrlKey || e.metaKey) && k === "p")) {
+                masquerParoles(2500);
+            }
+        }, true);
+        document.addEventListener("keyup", (e) => {
+            if (String(e.key || "").toLowerCase() === "printscreen") {
+                masquerParoles(2500);
+                try { navigator.clipboard && navigator.clipboard.writeText(""); } catch (err) { }
+            }
+        }, true);
+        window.addEventListener("blur", () => { if (PROTEGER_AU_BLUR) masquerParoles(0); });
+        window.addEventListener("focus", demasquerParoles);
 
         window.addEventListener("DOMContentLoaded", loadTrackPage);
     </script>
