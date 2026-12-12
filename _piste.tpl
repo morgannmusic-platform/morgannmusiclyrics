@@ -486,6 +486,108 @@
             color: #111;
         }
 
+        /* ---- Mode Sing (façon Apple Music Sing) ---- */
+        .lyrics-sing-btn {
+            display: none;
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+            border: none;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 18px;
+            font-size: 13px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .lyrics-sing-btn.dispo {
+            display: inline-flex;
+        }
+
+        .lyrics-sing-btn:hover {
+            background: rgba(255, 255, 255, 0.26);
+        }
+
+        .lyrics-sing-btn.actif {
+            background: #fff;
+            color: #111;
+        }
+
+        .lyrics-sing-btn.chargement {
+            opacity: 0.7;
+            animation: singPulse 1s ease-in-out infinite;
+        }
+
+        @keyframes singPulse {
+            50% { opacity: 0.35; }
+        }
+
+        .sing-panel {
+            position: absolute;
+            left: 50%;
+            bottom: 96px;
+            transform: translate(-50%, 14px);
+            width: calc(100% - 32px);
+            max-width: 420px;
+            box-sizing: border-box;
+            padding: 12px 18px 14px;
+            border-radius: 22px;
+            background: rgba(20, 20, 28, 0.62);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #fff;
+            z-index: 5;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+        }
+
+        .sing-panel.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, 0);
+        }
+
+        .sing-panel-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .sing-panel-top #sing-valeur {
+            font-variant-numeric: tabular-nums;
+            opacity: 0.8;
+        }
+
+        .sing-slider-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            opacity: 0.95;
+        }
+
+        .sing-slider-row input[type="range"] {
+            flex: 1;
+            min-width: 0;
+            accent-color: #fff;
+            cursor: pointer;
+        }
+
+        .lyrics-overlay.sing-actif .lyrics-body {
+            padding-bottom: 170px;
+        }
+
         .lyrics-body {
             position: relative;
             z-index: 2;
@@ -924,12 +1026,31 @@
                         <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
                     </svg>
                 </button>
+                <button id="lyrics-sing-btn" class="lyrics-sing-btn" type="button" onclick="basculerSing()"
+                    aria-pressed="false" title="Chanter avec l'artiste : règle le niveau de la voix">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                        <path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"></path>
+                    </svg>
+                    <span>Sing</span>
+                </button>
                 <button id="lyrics-trad-btn" class="lyrics-trad-btn" type="button" onclick="basculerTraduction()"
                     aria-pressed="false" title="Afficher la traduction">Traduction</button>
                 <button class="lyrics-close-btn" onclick="fermerParoles()">✕</button>
             </div>
         </div>
         <div class="lyrics-body" id="lyrics-container-box"></div>
+
+        <div id="sing-panel" class="sing-panel" aria-hidden="true">
+            <div class="sing-panel-top"><span>Voix de l'artiste</span><span id="sing-valeur">0%</span></div>
+            <div class="sing-slider-row">
+                <span>Karaoké</span>
+                <input id="sing-slider" type="range" min="0" max="100" step="1" value="0"
+                    oninput="reglerSing(this.value)" aria-label="Niveau de la voix de l'artiste">
+                <span>Original</span>
+            </div>
+        </div>
     </div>
 
     <div id="player-bar" class="player-bar">
@@ -960,6 +1081,9 @@
         let sortieCourante = null;
         let parolesBrutes = "";
         let audioUrlCourante = "";
+        let instUrlCourante = "";
+        let acapUrlCourante = "";
+        let singActif = false, singPret = false, singVoix = 0, singEls = [], singTimer = null, singDebut = 0;
         let pochetteGlobaleUrl = "https://mm-cp.uk/assets/img/icons/sombre.png";
 
         function slugify(text) {
@@ -1164,6 +1288,11 @@
             const audioRaw = isObj ? (track.audioUrl || track.audio_url || track.fileUrl || track.file_url || track.url) : null;
             audioUrlCourante = audioRaw ? resolveMediaUrl(audioRaw) : "";
 
+            const instRaw = isObj ? (track.instrumentalAudioUrl || track.instrumental_audio_url || track.instUrl || track.inst_url || track.instrumentalUrl || track.instrumental_url) : null;
+            const acapRaw = isObj ? (track.acappellaAudioUrl || track.acappella_audio_url || track.acapUrl || track.acap_url || track.acappellaUrl || track.acappella_url || track.acapellaAudioUrl || track.acapella_audio_url || track.acapellaUrl || track.acapella_url) : null;
+            instUrlCourante = typeof instRaw === "string" && instRaw.trim() ? resolveMediaUrl(instRaw) : "";
+            acapUrlCourante = typeof acapRaw === "string" && acapRaw.trim() ? resolveMediaUrl(acapRaw) : "";
+
             const format = detecterFormatParoles(rawLyrics);
             const staticLyricsHtml = extraireParolesStatiquesHtml(rawLyrics, format);
             const aTrad = format === "ttml" && parserTtml(rawLyrics).some((g) => g.tr && g.tr.length);
@@ -1319,6 +1448,7 @@
                 document.getElementById("bar-title").textContent = fullTrackTitle;
                 document.getElementById("player-bar").classList.add("visible");
             }
+            majBoutonSing();
         }
 
         function escapeHtml(str) {
@@ -1417,12 +1547,14 @@
                 }
             });
             a.addEventListener("timeupdate", majBarre);
-            a.addEventListener("play", () => { if (a === lecteurActif) { setPlayIcon(true); if (AP) AP.resume(); } });
-            a.addEventListener("pause", () => { if (a === lecteurActif) { setPlayIcon(false); if (AP) AP.pause(); } });
-            a.addEventListener("ended", () => { setPlayIcon(false); if (AP) AP.pause(); });
+            a.addEventListener("play", () => { if (a === lecteurActif) { setPlayIcon(true); if (AP) AP.resume(); if (singActif) syncSing(); } });
+            a.addEventListener("pause", () => { if (a === lecteurActif) { setPlayIcon(false); if (AP) AP.pause(); if (singActif) syncSing(); } });
+            a.addEventListener("ended", () => { setPlayIcon(false); if (AP) AP.pause(); if (singActif) syncSing(); });
+            a.addEventListener("seeked", () => { if (a === lecteurActif && singActif) syncSing(); });
 
             if (cors && (L || AP)) brancherAnalyseur(a);
             a.play().catch((e) => console.log("Autoplay bloqué :", e));
+            if (singActif && singPret) appliquerMixSing();
         }
 
         window.togglePlayPauseBar = function () {
@@ -1939,7 +2071,10 @@
                 }
                 if (ana.src) { try { ana.src.disconnect(); } catch (e) { } }
                 ana.src = ana.ctx.createMediaElementSource(audio);
-                ana.src.connect(ana.node);
+                const gainPrincipal = ana.ctx.createGain();
+                ana.src.connect(gainPrincipal);
+                gainPrincipal.connect(ana.node);
+                audio.__gain = gainPrincipal;
                 audio.__ana = true;
                 ana.ok = true;
                 if (ana.ctx.state === "suspended") ana.ctx.resume();
@@ -1947,6 +2082,187 @@
                 console.warn("Analyse audio indisponible :", e);
                 ana.ok = false;
             }
+        }
+
+        /* =========================================================
+           MODE SING (façon Apple Music Sing)
+           Coupe la piste normale et joue l'instrumental + l'a cappella
+           en parallèle ; le curseur règle le niveau de la voix.
+           La piste normale reste l'horloge de référence (paroles, barre).
+           ========================================================= */
+        function singDisponible() {
+            return !!(audioUrlCourante && instUrlCourante && acapUrlCourante);
+        }
+
+        function volElement(a, v) {
+            if (!a) return;
+            v = clamp(v, 0, 1);
+            if (a.__gain && ana.ctx) a.__gain.gain.setTargetAtTime(v, ana.ctx.currentTime, 0.04);
+            else a.volume = v;
+        }
+
+        function majBoutonSing() {
+            const b = document.getElementById("lyrics-sing-btn");
+            if (b) {
+                b.classList.toggle("dispo", singDisponible());
+                b.classList.toggle("actif", singActif && singPret);
+                b.classList.toggle("chargement", singActif && !singPret);
+                b.setAttribute("aria-pressed", String(singActif));
+                b.title = singActif
+                    ? "Quitter le mode Sing (revenir à la piste originale)"
+                    : "Chanter avec l'artiste : règle le niveau de la voix";
+            }
+            const p = document.getElementById("sing-panel");
+            if (p) {
+                p.classList.toggle("visible", singActif);
+                p.setAttribute("aria-hidden", String(!singActif));
+            }
+            const ov = document.getElementById("lyrics-overlay");
+            if (ov) ov.classList.toggle("sing-actif", singActif);
+        }
+
+        function brancherEsclave(a) {
+            if (a.__gain || a.crossOrigin !== "anonymous" || !ana.ctx || !ana.node) return;
+            try {
+                const src = ana.ctx.createMediaElementSource(a);
+                const g = ana.ctx.createGain();
+                g.gain.value = 0;
+                src.connect(g);
+                g.connect(ana.node);
+                a.__src = src;
+                a.__gain = g;
+                a.volume = 1;
+            } catch (e) {
+                console.warn("Branchement Sing indisponible :", e);
+            }
+        }
+
+        function creerEsclave(url, cors) {
+            const a = new Audio();
+            if (cors) a.crossOrigin = "anonymous";
+            a.preload = "auto";
+            a.volume = 0;
+            a.src = url;
+            a.addEventListener("error", () => {
+                const i = singEls.indexOf(a);
+                if (i < 0) return;
+                if (cors && a.readyState === 0) {
+                    const b = creerEsclave(url, false);
+                    singEls[i] = b;
+                    b.play().catch(() => { });
+                } else {
+                    console.warn("Sing : fichier audio inaccessible", url);
+                    desactiverSing();
+                }
+            });
+            if (cors) brancherEsclave(a);
+            return a;
+        }
+
+        function appliquerMixSing() {
+            const m = lecteurActif;
+            if (singActif && singPret && singEls.length === 2) {
+                if (m) volElement(m, 0);
+                volElement(singEls[0], 1);
+                volElement(singEls[1], singVoix);
+            } else if (m) {
+                volElement(m, 1);
+            }
+        }
+
+        function syncSing() {
+            if (!singActif) return;
+            const m = lecteurActif;
+            if (!m || singEls.length !== 2) return;
+            const arret = m.paused || m.ended;
+
+            if (!singPret) {
+                if (performance.now() - singDebut > 25000) { desactiverSing(); return; }
+                let pret = true;
+                singEls.forEach((a) => {
+                    if (a.readyState >= 1 && Math.abs(a.currentTime - m.currentTime) > 0.1) {
+                        try { a.currentTime = m.currentTime; } catch (e) { }
+                    }
+                    if (a.readyState < 3 || Math.abs(a.currentTime - m.currentTime) > 0.1) pret = false;
+                    if (arret) { if (!a.paused) a.pause(); }
+                    else if (a.paused) a.play().catch(() => { });
+                });
+                if (!pret) return;
+                singPret = true;
+                appliquerMixSing();
+                majBoutonSing();
+            }
+
+            const now = performance.now();
+            singEls.forEach((a) => {
+                if (arret) { if (!a.paused) a.pause(); }
+                else if (a.paused) a.play().catch(() => { });
+
+                const d = a.currentTime - m.currentTime;
+                if (Math.abs(d) > 0.12) {
+                    if (!a.__lastSeek || now - a.__lastSeek > 600) {
+                        a.__lastSeek = now;
+                        try { a.currentTime = m.currentTime; } catch (e) { }
+                    }
+                    a.playbackRate = m.playbackRate;
+                } else if (Math.abs(d) > 0.015) {
+                    a.playbackRate = m.playbackRate * clamp(1 - d * 0.2, 0.99, 1.01);
+                } else {
+                    a.playbackRate = m.playbackRate;
+                }
+            });
+        }
+
+        function activerSing() {
+            if (singActif || !singDisponible() || !lecteurActif) return;
+            const m = lecteurActif;
+            if (ana.ctx && ana.ctx.state === "suspended") ana.ctx.resume();
+            const cors = m.crossOrigin === "anonymous";
+            singActif = true;
+            singPret = false;
+            singDebut = performance.now();
+            singEls = [creerEsclave(instUrlCourante, cors), creerEsclave(acapUrlCourante, cors)];
+            /* play() dans le geste utilisateur (iOS) ; silencieux tant que non aligné */
+            singEls.forEach((a) => a.play().catch(() => { }));
+            clearInterval(singTimer);
+            singTimer = setInterval(syncSing, 150);
+            majBoutonSing();
+        }
+
+        function desactiverSing() {
+            singActif = false;
+            singPret = false;
+            clearInterval(singTimer);
+            singTimer = null;
+            singEls.forEach((a) => {
+                try { a.pause(); } catch (e) { }
+                try { if (a.__gain) a.__gain.disconnect(); if (a.__src) a.__src.disconnect(); } catch (e) { }
+                a.removeAttribute("src");
+                try { a.load(); } catch (e) { }
+            });
+            singEls = [];
+            if (lecteurActif) volElement(lecteurActif, 1);
+            majBoutonSing();
+        }
+
+        window.basculerSing = function () {
+            if (singActif) desactiverSing();
+            else activerSing();
+        };
+
+        window.reglerSing = function (v) {
+            singVoix = clamp(Number(v) / 100, 0, 1);
+            const lbl = document.getElementById("sing-valeur");
+            if (lbl) lbl.textContent = `${Math.round(singVoix * 100)}%`;
+            if (singActif && singPret && singEls.length === 2) volElement(singEls[1], singVoix);
+        };
+
+        /* Le curseur ne doit pas déclencher le défilement des paroles */
+        const singPanelEl = document.getElementById("sing-panel");
+        if (singPanelEl) {
+            ["touchstart", "touchmove", "wheel"].forEach((ev) =>
+                singPanelEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true })
+            );
         }
 
         function majAnalyse(dt, now) {
@@ -2236,6 +2552,7 @@
         };
 
         window.fermerParoles = function () {
+            desactiverSing();
             ouvert = false;
             if (fsActif()) quitterPleinEcran();
             arreterParoles();
