@@ -354,9 +354,6 @@
             font-size: 1rem;
         }
 
-        /* =========================================================
-           OVERLAY LECTEUR PAROLES SYNCHRONISÉES (AMLL-LIKE ENGINE)
-           ========================================================= */
         .lyrics-overlay {
             position: fixed;
             inset: 0;
@@ -486,7 +483,6 @@
             color: #111;
         }
 
-        /* ---- Mode Sing (façon Apple Music Sing) ---- */
         .lyrics-sing-btn[hidden] {
             display: none !important;
         }
@@ -807,9 +803,6 @@
             opacity: 0.3;
         }
 
-        /* =========================================================
-           BARRE DE LECTURE FLOTTANTE
-           ========================================================= */
         .player-bar {
             position: fixed;
             bottom: 20px;
@@ -929,7 +922,6 @@
             }
         }
 
-        /* Traduction dans les paroles texte */
         .lyrics-card-actions {
             display: flex;
             flex-wrap: wrap;
@@ -978,7 +970,6 @@
             margin-bottom: 0.55em;
         }
 
-        /* Protection des paroles (dissuasif) */
         .static-lyrics-body,
         .lyrics-overlay {
             -webkit-user-select: none;
@@ -1093,18 +1084,23 @@
         let instUrlCourante = "";
         let acapUrlCourante = "";
 
-        // État du moteur Web Audio API pour le mode Sing (zéro dérive sur mobile & desktop)
         let singActif = false;
         let singPret = false;
         let singKaraoke = 0.5;
-        let singBuffers = null;      // { inst: AudioBuffer, acap: AudioBuffer }
-        let singNodes = null;        // { instSrc, acapSrc, instGain, acapGain }
+        let singBuffers = null;
+        let singNodes = null;
         let singEnLecture = false;
-        let singStartTime = 0;       // Timestamp AudioContext de départ
-        let singPauseOffset = 0;     // Position en secondes lors d'une pause ou d'un seek
-        let singAbortCtrl = null;    // Permet d'annuler le téléchargement si l'utilisateur ferme
+        let singStartTime = 0;
+        let singPauseOffset = 0;
+        let singAbortCtrl = null;
 
         let pochetteGlobaleUrl = "https://mm-cp.uk/assets/img/icons/sombre.png";
+        let mediaMetaCourante = {
+            title: "Piste",
+            artist: "Morgann Music",
+            album: "Morgann Music Lyrics",
+            cover: "https://mm-cp.uk/assets/img/icons/sombre.png"
+        };
 
         function slugify(text) {
             return String(text || "")
@@ -1128,6 +1124,120 @@
             }
             if (val.startsWith("/")) return `${API_BASE}${val}`;
             return `${API_BASE}/api/files/${encodeURIComponent(val)}`;
+        }
+
+        function resolveArtworkAbsoluteUrl(url) {
+            if (!url) return "https://mm-cp.uk/assets/img/icons/sombre.png";
+            try {
+                return new URL(url, window.location.origin).href;
+            } catch (e) {
+                return url;
+            }
+        }
+
+        function majMediaSessionMetadata() {
+            if (!("mediaSession" in navigator)) return;
+            const artUrl = resolveArtworkAbsoluteUrl(mediaMetaCourante.cover);
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: mediaMetaCourante.title || "Piste",
+                artist: mediaMetaCourante.artist || "Morgann Music",
+                album: mediaMetaCourante.album || "Morgann Music Lyrics",
+                artwork: [
+                    { src: artUrl, sizes: "96x96" },
+                    { src: artUrl, sizes: "128x128" },
+                    { src: artUrl, sizes: "192x192" },
+                    { src: artUrl, sizes: "256x256" },
+                    { src: artUrl, sizes: "384x384" },
+                    { src: artUrl, sizes: "512x512" }
+                ]
+            });
+            navigator.mediaSession.playbackState = estEnLecture() ? "playing" : "paused";
+        }
+
+        function majMediaSessionPosition() {
+            if (!("mediaSession" in navigator) || !("setPositionState" in navigator.mediaSession)) return;
+            const dur = getDureeCourante();
+            if (!dur || isNaN(dur) || !isFinite(dur) || dur <= 0) return;
+            const cur = clamp(getPositionCourante(), 0, dur);
+            try {
+                navigator.mediaSession.setPositionState({
+                    duration: dur,
+                    playbackRate: 1,
+                    position: cur
+                });
+            } catch (e) { }
+        }
+
+        function initialiserMediaSessionHandlers() {
+            if (!("mediaSession" in navigator)) return;
+
+            navigator.mediaSession.setActionHandler("play", () => {
+                if (!audioUrlCourante) return;
+                if (!lecteurActif) {
+                    lancerAudio(audioUrlCourante, true);
+                    return;
+                }
+                if (ana.ctx && ana.ctx.state === "suspended") ana.ctx.resume();
+                if (singActif && singPret) {
+                    const dur = getDureeCourante();
+                    const repartirDe = singPauseOffset >= dur - 0.05 ? 0 : singPauseOffset;
+                    demarrerSourcesSing(repartirDe);
+                } else if (lecteurActif.paused) {
+                    lecteurActif.play().catch(() => { });
+                }
+            });
+
+            navigator.mediaSession.setActionHandler("pause", () => {
+                if (singActif && singPret) {
+                    mettreEnPauseSing();
+                } else if (lecteurActif && !lecteurActif.paused) {
+                    lecteurActif.pause();
+                }
+            });
+
+            navigator.mediaSession.setActionHandler("seekto", (details) => {
+                if (details.seekTime === undefined || isNaN(details.seekTime)) return;
+                const dur = getDureeCourante();
+                const targetSec = dur > 0 ? clamp(details.seekTime, 0, dur) : Math.max(0, details.seekTime);
+                if (singActif && singPret) {
+                    allerTempsSing(targetSec, singEnLecture);
+                } else if (lecteurActif) {
+                    lecteurActif.currentTime = targetSec;
+                    horloge.ct = -1;
+                    horloge.last = 0;
+                    majBarre();
+                    if (AP) { AP.setCurrentTime(targetSec * 1000, true); AP.resetScroll(); }
+                }
+            });
+
+            navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+                const skip = details.seekOffset || 10;
+                const targetSec = Math.max(getPositionCourante() - skip, 0);
+                if (singActif && singPret) {
+                    allerTempsSing(targetSec, singEnLecture);
+                } else if (lecteurActif) {
+                    lecteurActif.currentTime = targetSec;
+                    horloge.ct = -1;
+                    horloge.last = 0;
+                    majBarre();
+                    if (AP) { AP.setCurrentTime(targetSec * 1000, true); AP.resetScroll(); }
+                }
+            });
+
+            navigator.mediaSession.setActionHandler("seekforward", (details) => {
+                const skip = details.seekOffset || 10;
+                const dur = getDureeCourante();
+                const targetSec = dur > 0 ? Math.min(getPositionCourante() + skip, dur) : getPositionCourante() + skip;
+                if (singActif && singPret) {
+                    allerTempsSing(targetSec, singEnLecture);
+                } else if (lecteurActif) {
+                    lecteurActif.currentTime = targetSec;
+                    horloge.ct = -1;
+                    horloge.last = 0;
+                    majBarre();
+                    if (AP) { AP.setCurrentTime(targetSec * 1000, true); AP.resetScroll(); }
+                }
+            });
         }
 
         function getRawLyricsFromTrack(track) {
@@ -1301,9 +1411,18 @@
             const fullTrackTitle = trackVersion ? `${rawTrackTitle} (${trackVersion})` : rawTrackTitle;
             const trackSlug = slugify(rawTrackTitle);
 
-            const coverUrl = resolveMediaUrl(release.coverUrl || release.cover_url || release.pochetteHauteDefinition) || defaultCover;
+            const rawCoverForOs = release.coverUrl || release.cover_url || release.pochetteHauteDefinition || defaultCover;
+            const coverUrl = resolveMediaUrl(rawCoverForOs) || defaultCover;
             const animatedCoverUrl = resolveMediaUrl(release.animatedCoverUrl || release.animated_cover_url || release.appleMotion11);
             pochetteGlobaleUrl = coverUrl;
+
+            mediaMetaCourante = {
+                title: fullTrackTitle,
+                artist: artistName,
+                album: releaseTitle,
+                cover: rawCoverForOs.startsWith("http") ? rawCoverForOs : coverUrl
+            };
+            majMediaSessionMetadata();
 
             const audioRaw = isObj ? (track.audioUrl || track.audio_url || track.fileUrl || track.file_url || track.url) : null;
             audioUrlCourante = audioRaw ? resolveMediaUrl(audioRaw) : "";
@@ -1314,7 +1433,6 @@
             instUrlCourante = urlValide(instRaw) ? resolveMediaUrl(instRaw) : "";
             acapUrlCourante = urlValide(acapRaw) ? resolveMediaUrl(acapRaw) : "";
 
-            // Réinitialise le cache des buffers Sing si l'on change de piste
             singBuffers = null;
 
             const format = detecterFormatParoles(rawLyrics);
@@ -1532,9 +1650,6 @@
             return escapeHtml(plain).replace(/\r?\n/g, "<br>");
         }
 
-        /* =========================================================
-           HORLOGE UNIFIÉE (STANDARD HTML5 AUDIO OU WEB AUDIO SING)
-           ========================================================= */
         function getPositionCourante() {
             if (singActif && singPret && singBuffers && ana.ctx) {
                 const dur = singBuffers.inst.duration || 0;
@@ -1560,11 +1675,12 @@
             return Boolean(lecteurActif && !lecteurActif.paused && !lecteurActif.ended);
         }
 
-        /* =========================================================
-           CONTRÔLE AUDIO & BARRE FLOTTANTE
-           ========================================================= */
         function setPlayIcon(playing) {
             document.getElementById("bar-play-btn").textContent = playing ? "❚❚" : "▶";
+            if ("mediaSession" in navigator) {
+                navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+            }
+            majMediaSessionPosition();
         }
 
         function majBarre() {
@@ -1573,6 +1689,7 @@
             document.getElementById("bar-current-time").textContent = formatTime(cur);
             document.getElementById("bar-duration").textContent = formatTime(dur);
             document.getElementById("bar-progress-fill").style.width = `${dur > 0 ? (cur / dur) * 100 : 0}%`;
+            majMediaSessionPosition();
         }
 
         function lancerAudio(url, cors) {
@@ -1584,6 +1701,8 @@
             lecteurActif = a;
             horloge.ct = -1;
             horloge.last = 0;
+
+            majMediaSessionMetadata();
 
             a.addEventListener("error", () => {
                 if (a === lecteurActif && cors && a.readyState === 0) {
@@ -1603,6 +1722,7 @@
             });
             a.addEventListener("play", () => {
                 if (a === lecteurActif && (!singActif || !singPret)) {
+                    majMediaSessionMetadata();
                     setPlayIcon(true);
                     if (AP) AP.resume();
                 }
@@ -1623,7 +1743,6 @@
             if (cors && (L || AP)) brancherAnalyseur(a);
 
             if (singActif && singPret) {
-                // Si le mode Sing Web Audio est déjà prêt, on met la piste HTML5 en pause
                 a.muted = true;
                 a.pause();
                 demarrerSourcesSing(seekEnAttente ?? singPauseOffset);
@@ -1683,9 +1802,6 @@
             return `${m}:${s < 10 ? "0" : ""}${s}`;
         }
 
-        /* =========================================================
-           MOTEUR PAROLES SYNCHRONISÉES (SPRING PHYSICS + GPU CULLING)
-           ========================================================= */
         const LEAD = 0.28, GAP_INTERLUDE = 4.5, DOTS_H = 56, PAD = 20, SYNC = 0;
         const BLUR = [0, 1.1, 1.9, 2.7, 3.4, 4.0];
         const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
@@ -1955,7 +2071,6 @@
             }
         }
 
-        /* Simulation physique à ressort (Spring Physics) + Culling GPU hors-écran */
         function animerRessort(dt, instant) {
             if (!L) return;
             const gs = L.groups;
@@ -2196,11 +2311,6 @@
             }
         }
 
-        /* =========================================================
-           MODE SING (WEB AUDIO API — SYNCHRO SAMPLE-ACCURATE SUR MOBILE)
-           Décode l'instrumental et l'a cappella en mémoire (AudioBuffer)
-           et les démarre simultanément sur la même horloge matérielle.
-           ========================================================= */
         function singDisponible() {
             return !!(audioUrlCourante && instUrlCourante && acapUrlCourante
                 && instUrlCourante !== audioUrlCourante
@@ -2276,7 +2386,6 @@
             acapSrc.connect(acapGain);
             acapGain.connect(ana.node);
 
-            // Démarrage simultané avec une micro-marge de 25ms pour garantir le calage au sample près sur mobile
             const startAt = ctx.currentTime + 0.025;
             instSrc.start(startAt, safeOffset);
             acapSrc.start(startAt, safeOffset);
@@ -2297,6 +2406,7 @@
                 }
             };
 
+            majMediaSessionMetadata();
             setPlayIcon(true);
             majBarre();
             if (AP) {
@@ -2342,7 +2452,6 @@
         async function activerSing() {
             if (singActif || !singDisponible()) return;
 
-            // Déverrouillage immédiat de l'AudioContext dans le geste utilisateur (indispensable sur iOS Safari)
             const ctx = assurerAudioContext();
             if (!ctx) {
                 singMessage("Audio avancé non supporté par ce navigateur.", 4000);
@@ -2379,7 +2488,6 @@
                 }
             }
 
-            // Bascule propre de la piste principale HTML5 vers le moteur Web Audio Sing
             const m = lecteurActif;
             const etaitEnLecture = m ? (!m.paused && !m.ended) : true;
             const positionActuelle = m ? (m.currentTime || 0) : 0;
@@ -2851,6 +2959,7 @@
         window.addEventListener("blur", () => { if (PROTEGER_AU_BLUR) masquerParoles(0); });
         window.addEventListener("focus", demasquerParoles);
 
+        initialiserMediaSessionHandlers();
         window.addEventListener("DOMContentLoaded", loadTrackPage);
     </script>
 </body>
