@@ -106,7 +106,6 @@ function buildCatalogFromReleases(releases, artistsList) {
             });
         });
 
-        // N'affiche la sortie que si au moins une piste a des paroles
         if (matchingTracks.length === 0) return;
 
         if (!releasesMap.has(releaseKey)) {
@@ -162,13 +161,10 @@ function buildCatalogFromReleases(releases, artistsList) {
 }
 
 function getReleaseUrl(item) {
-    const params = new URLSearchParams();
-    if (item.releaseId != null && String(item.releaseId).trim() !== "") {
-        params.set("id", String(item.releaseId));
+    if (item.tracksCount === 1 && item.tracks[0]?.slug) {
+        return `/${item.artistSlug}/${item.releaseSlug}/${item.tracks[0].slug}/`;
     }
-    params.set("artist", item.artistSlug);
-    params.set("release", item.releaseSlug);
-    return `/_sortie.tpl?${params.toString()}`;
+    return `/${item.artistSlug}/${item.releaseSlug}/`;
 }
 
 function renderReleases(items) {
