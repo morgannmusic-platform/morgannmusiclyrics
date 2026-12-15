@@ -1073,6 +1073,7 @@
         }
 
         .lyrics-overlay.tv-mode .lyrics-header {
+            z-index: auto;
             flex-direction: column;
             justify-content: center;
             align-items: stretch;
