@@ -145,6 +145,23 @@
             margin-bottom: 6px;
         }
 
+        .track-feats-line {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .track-feats-line a {
+            color: var(--text-primary);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .track-feats-line a:hover {
+            text-decoration: underline;
+        }
+
         .track-sub-links {
             display: flex;
             flex-wrap: wrap;
@@ -1277,6 +1294,8 @@
         let audioUrlCourante = "";
         let instUrlCourante = "";
         let acapUrlCourante = "";
+        let featsMapGlobale = new Map();
+        let featsCourants = [];
 
         let tvActif = false;
         let tvFsAuto = false;
@@ -1310,6 +1329,67 @@
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, "-")
                 .replace(/^-+|-+$/g, "") || "inconnu";
+        }
+
+        function parseArrayField(val) {
+            if (Array.isArray(val)) return val;
+            if (typeof val === "string" && val.trim()) {
+                try {
+                    const parsed = JSON.parse(val);
+                    if (Array.isArray(parsed)) return parsed;
+                } catch (e) { }
+            }
+            return [];
+        }
+
+        async function loadFeatsMap() {
+            const map = new Map();
+            try {
+                const res = await fetch(`${API_BASE}/api/feats`);
+                if (!res.ok) return map;
+                const data = await res.json();
+                const all = [];
+                if (Array.isArray(data)) all.push(...data);
+                else {
+                    if (Array.isArray(data.feats)) all.push(...data.feats);
+                    if (Array.isArray(data.legacyFeats)) all.push(...data.legacyFeats);
+                }
+                all.forEach((item) => {
+                    if (!item) return;
+                    if (item.id !== undefined && item.id !== null && item.name) {
+                        map.set(String(item.id), String(item.name));
+                    }
+                    if (item.name) {
+                        map.set(String(item.name), String(item.name));
+                    }
+                });
+            } catch (e) {
+                console.warn("Impossible de charger les feats :", e);
+            }
+            return map;
+        }
+
+        function resolveFeatsList(rawFeats, featsMap = featsMapGlobale) {
+            const list = parseArrayField(rawFeats);
+            const names = [];
+            list.forEach((entry) => {
+                if (!entry && entry !== 0) return;
+                if (typeof entry === "object") {
+                    const label = entry.name || featsMap.get(String(entry.id ?? "")) || "";
+                    if (label && !names.includes(label)) names.push(label);
+                } else {
+                    const key = String(entry).trim();
+                    if (!key) return;
+                    const label = featsMap.get(key) || key;
+                    if (!names.includes(label)) names.push(label);
+                }
+            });
+            return names;
+        }
+
+        function formatArtistWithFeats(artistName, featNames) {
+            if (!featNames || featNames.length === 0) return artistName;
+            return `${artistName} feat. ${featNames.join(", ")}`;
         }
 
         function resolveMediaUrl(url) {
@@ -1509,6 +1589,7 @@
 
             try {
                 let release = null;
+                featsMapGlobale = await loadFeatsMap();
 
                 if (releaseId) {
                     const res = await fetch(`${API_BASE}/api/releases/${encodeURIComponent(releaseId)}`);
@@ -1612,6 +1693,11 @@
             const fullTrackTitle = trackVersion ? `${rawTrackTitle} (${trackVersion})` : rawTrackTitle;
             const trackSlug = slugify(rawTrackTitle);
 
+            const trackFeats = isObj ? resolveFeatsList(track.feats) : [];
+            const releaseFeats = resolveFeatsList(release.feats);
+            featsCourants = trackFeats.length > 0 ? trackFeats : releaseFeats;
+            const artistWithFeats = formatArtistWithFeats(artistName, featsCourants);
+
             const rawCoverForOs = release.coverUrl || release.cover_url || release.pochetteHauteDefinition || defaultCover;
             const coverUrl = resolveMediaUrl(rawCoverForOs) || defaultCover;
             const animatedCoverUrl = resolveMediaUrl(release.animatedCoverUrl || release.animated_cover_url || release.appleMotion11);
@@ -1619,7 +1705,7 @@
 
             mediaMetaCourante = {
                 title: fullTrackTitle,
-                artist: artistName,
+                artist: artistWithFeats,
                 album: releaseTitle,
                 cover: rawCoverForOs.startsWith("http") ? rawCoverForOs : coverUrl
             };
@@ -1642,15 +1728,15 @@
             const staticLyricsPlain = extraireParolesStatiquesTexte(rawLyrics, format);
 
             const canonicalUrl = `${window.location.origin}/${artistSlug}/${releaseSlug}/${trackSlug}/`;
-            const shareDesc = `Paroles de "${fullTrackTitle}" par ${artistName} (${releaseTitle}) sur Morgann Music Lyrics.`;
+            const shareDesc = `Paroles de "${fullTrackTitle}" par ${artistWithFeats} (${releaseTitle}) sur Morgann Music Lyrics.`;
 
-            document.title = `Paroles de ${fullTrackTitle} — ${artistName} | Morgann Music Lyrics`;
+            document.title = `Paroles de ${fullTrackTitle} — ${artistWithFeats} | Morgann Music Lyrics`;
             document.getElementById("metaDesc")?.setAttribute("content", shareDesc);
             document.getElementById("canonicalLink")?.setAttribute("href", canonicalUrl);
-            document.getElementById("metaOgTitle")?.setAttribute("content", `${fullTrackTitle} — ${artistName} | Morgann Music Lyrics`);
+            document.getElementById("metaOgTitle")?.setAttribute("content", `${fullTrackTitle} — ${artistWithFeats} | Morgann Music Lyrics`);
             document.getElementById("metaOgDesc")?.setAttribute("content", shareDesc);
             document.getElementById("metaOgImage")?.setAttribute("content", coverUrl);
-            document.getElementById("metaTwitterTitle")?.setAttribute("content", `${fullTrackTitle} — ${artistName} | Morgann Music Lyrics`);
+            document.getElementById("metaTwitterTitle")?.setAttribute("content", `${fullTrackTitle} — ${artistWithFeats} | Morgann Music Lyrics`);
             document.getElementById("metaTwitterDesc")?.setAttribute("content", shareDesc);
             document.getElementById("metaTwitterImage")?.setAttribute("content", coverUrl);
 
@@ -1666,7 +1752,7 @@
                         description: shareDesc,
                         composer: {
                             "@type": "MusicGroup",
-                            name: artistName
+                            name: artistWithFeats
                         },
                         inAlbum: {
                             "@type": "MusicAlbum",
@@ -1698,17 +1784,22 @@
                 ? "Synchronisé TTML"
                 : (format === "lrc" ? "Synchronisé LRC" : "Texte");
 
+            const featsHtml = featsCourants.length > 0
+                ? `<div class="track-feats-line">feat. ${featsCourants.map((f) => `<a href="/${slugify(f)}/">${escapeHtml(f)}</a>`).join(", ")}</div>`
+                : "";
+
             wrapper.innerHTML = `
                 <section class="track-hero-section">
                     <div class="cover-wrapper" id="coverWrapper">
-                        <img src="${coverUrl}" alt="${fullTrackTitle}" class="cover-img" onerror="this.src='${defaultCover}'">
+                        <img src="${coverUrl}" alt="${escapeHtml(fullTrackTitle)}" class="cover-img" onerror="this.src='${defaultCover}'">
                         ${animatedCoverUrl ? `<video src="${animatedCoverUrl}" autoplay loop muted playsinline preload="metadata" class="cover-video"></video>` : ""}
                     </div>
-                    <h1 class="track-title">${fullTrackTitle}</h1>
+                    <h1 class="track-title">${escapeHtml(fullTrackTitle)}</h1>
+                    ${featsHtml}
                     <div class="track-sub-links">
-                        <a href="/${artistSlug}/">${artistName}</a>
+                        <a href="/${artistSlug}/">${escapeHtml(artistName)}</a>
                         <span>•</span>
-                        <a href="/${artistSlug}/${releaseSlug}/">${releaseTitle}</a>
+                        <a href="/${artistSlug}/${releaseSlug}/">${escapeHtml(releaseTitle)}</a>
                     </div>
 
                     <div class="hero-actions-row">
@@ -1770,10 +1861,10 @@
                                 <line x1="19" y1="12" x2="5" y2="12"></line>
                                 <polyline points="12 19 5 12 12 5"></polyline>
                             </svg>
-                            <span>Retour à ${releaseTitle}</span>
+                            <span>Retour à ${escapeHtml(releaseTitle)}</span>
                         </a>
                         <a href="/${artistSlug}/" class="back-btn">
-                            <span>Page de ${artistName}</span>
+                            <span>Page de ${escapeHtml(artistName)}</span>
                         </a>
                     </div>
                 </main>
@@ -3025,9 +3116,10 @@
             const rawTrackTitle = isObj ? (pisteCourante.title || pisteCourante.name || "Piste") : String(pisteCourante || "Piste");
             const trackVersion = isObj ? (pisteCourante.version || pisteCourante.versionLine || pisteCourante.version_line || "") : "";
             const fullTrackTitle = trackVersion ? `${rawTrackTitle} (${trackVersion})` : rawTrackTitle;
+            const artistBase = sortieCourante?.artistName || sortieCourante?.artist_name || "Artiste";
 
             document.getElementById("lyrics-modal-title").textContent = fullTrackTitle;
-            document.getElementById("lyrics-modal-artist").textContent = sortieCourante?.artistName || sortieCourante?.artist_name || "Artiste";
+            document.getElementById("lyrics-modal-artist").textContent = formatArtistWithFeats(artistBase, featsCourants);
             coverEl.src = pochetteGlobaleUrl;
 
             arreterParoles();
@@ -3122,12 +3214,6 @@
         document.addEventListener("fullscreenchange", majIconePleinEcran);
         document.addEventListener("webkitfullscreenchange", majIconePleinEcran);
 
-        /* ===== Mode TV / projection AirPlay =====
-           Une page web ne peut pas envoyer ses propres visuels via AirPlay : seul le son d'un
-           <audio> peut partir. Pour afficher les paroles ET le son sur l'Apple TV, on passe par
-           la recopie d'écran du système (le son suit automatiquement). Ce mode prépare la page
-           pour ça : mise en page grand écran, plein écran, écran maintenu allumé, interface
-           qui s'efface. */
         function textesAideTV() {
             const ua = navigator.userAgent || "";
             const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -3241,8 +3327,6 @@
         document.addEventListener("webkitfullscreenchange", relayoutSiTV);
 
         const PROTEGER_AU_BLUR = true;
-        // Passe à true si tu projettes sur un écran séparé (Apple TV en « écran séparé ») et que tu ne
-        // veux pas que les paroles se floutent quand tu cliques dans une autre fenêtre du Mac.
         const TV_SANS_FLOU_AU_BLUR = false;
         const dansParoles = (n) => {
             const el = n && (n.nodeType === 1 ? n : n.parentElement);

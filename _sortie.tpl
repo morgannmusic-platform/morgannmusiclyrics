@@ -144,17 +144,41 @@
             margin-bottom: 6px;
         }
 
+        .release-artist-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: baseline;
+            gap: 6px 10px;
+            margin-bottom: 20px;
+        }
+
         .release-artist-link {
             font-size: 1.05rem;
             font-weight: 700;
             color: var(--text-secondary);
             text-decoration: none;
-            margin-bottom: 20px;
             transition: color 0.2s ease, opacity 0.2s ease;
         }
 
         .release-artist-link:hover {
             color: var(--text-primary);
+            text-decoration: underline;
+        }
+
+        .release-feats-text {
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .release-feat-link {
+            color: var(--text-primary);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .release-feat-link:hover {
             text-decoration: underline;
         }
 
@@ -286,6 +310,16 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+        }
+
+        .track-feats-line {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
         }
 
         .track-no-lyrics-hint {
@@ -436,6 +470,77 @@
                 .replace(/^-+|-+$/g, "") || "inconnu";
         }
 
+        function escapeHtml(text) {
+            return String(text || "").replace(/[&<>"']/g, (c) => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[c]));
+        }
+
+        function parseArrayField(val) {
+            if (Array.isArray(val)) return val;
+            if (typeof val === "string" && val.trim()) {
+                try {
+                    const parsed = JSON.parse(val);
+                    if (Array.isArray(parsed)) return parsed;
+                } catch (e) { }
+            }
+            return [];
+        }
+
+        async function loadFeatsMap() {
+            const map = new Map();
+            try {
+                const res = await fetch(`${API_BASE}/api/feats`);
+                if (!res.ok) return map;
+                const data = await res.json();
+                const all = [];
+                if (Array.isArray(data)) all.push(...data);
+                else {
+                    if (Array.isArray(data.feats)) all.push(...data.feats);
+                    if (Array.isArray(data.legacyFeats)) all.push(...data.legacyFeats);
+                }
+                all.forEach((item) => {
+                    if (!item) return;
+                    if (item.id !== undefined && item.id !== null && item.name) {
+                        map.set(String(item.id), String(item.name));
+                    }
+                    if (item.name) {
+                        map.set(String(item.name), String(item.name));
+                    }
+                });
+            } catch (e) {
+                console.warn("Impossible de charger les feats :", e);
+            }
+            return map;
+        }
+
+        function resolveFeatsList(rawFeats, featsMap) {
+            const list = parseArrayField(rawFeats);
+            const names = [];
+            list.forEach((entry) => {
+                if (!entry && entry !== 0) return;
+                if (typeof entry === "object") {
+                    const label = entry.name || featsMap.get(String(entry.id ?? "")) || "";
+                    if (label && !names.includes(label)) names.push(label);
+                } else {
+                    const key = String(entry).trim();
+                    if (!key) return;
+                    const label = featsMap.get(key) || key;
+                    if (!names.includes(label)) names.push(label);
+                }
+            });
+            return names;
+        }
+
+        function formatArtistWithFeats(artistName, featNames) {
+            if (!featNames || featNames.length === 0) return artistName;
+            return `${artistName} feat. ${featNames.join(", ")}`;
+        }
+
         function resolveMediaUrl(url) {
             if (!url) return "";
             const val = String(url).trim();
@@ -521,6 +626,7 @@
 
             try {
                 let release = null;
+                const featsMap = await loadFeatsMap();
 
                 if (releaseId) {
                     const res = await fetch(`${API_BASE}/api/releases/${encodeURIComponent(releaseId)}`);
@@ -551,14 +657,14 @@
                     return;
                 }
 
-                renderReleasePage(release);
+                renderReleasePage(release, featsMap);
             } catch (err) {
                 console.error("Erreur chargement page sortie :", err);
                 wrapper.innerHTML = `<div class="state-box">Erreur lors du chargement de la sortie.</div>`;
             }
         }
 
-        function renderReleasePage(release) {
+        function renderReleasePage(release, featsMap = new Map()) {
             const wrapper = document.getElementById("releasePageWrapper");
             const defaultCover = "https://mm-cp.uk/assets/img/icons/sombre.png";
 
@@ -566,6 +672,8 @@
             const releaseVersion = release.versionLine || release.version_line || release.version || "";
             const displayTitle = releaseVersion ? `${title} (${releaseVersion})` : title;
             const artistName = release.artistName || release.artist_name || "Artiste";
+            const releaseFeats = resolveFeatsList(release.feats, featsMap);
+            const artistWithFeats = formatArtistWithFeats(artistName, releaseFeats);
 
             const artistSlug = slugify(artistName);
             const releaseSlug = slugify(title);
@@ -574,15 +682,15 @@
             const animatedCoverUrl = resolveMediaUrl(release.animatedCoverUrl || release.animated_cover_url || release.appleMotion11);
 
             const canonicalUrl = `${window.location.origin}/${artistSlug}/${releaseSlug}/`;
-            const shareDesc = `Découvrez la tracklist et les paroles officielles de "${displayTitle}" par ${artistName} sur Morgann Music Lyrics.`;
+            const shareDesc = `Découvrez la tracklist et les paroles officielles de "${displayTitle}" par ${artistWithFeats} sur Morgann Music Lyrics.`;
 
-            document.title = `${displayTitle} — ${artistName} | Morgann Music Lyrics`;
+            document.title = `${displayTitle} — ${artistWithFeats} | Morgann Music Lyrics`;
             document.getElementById("metaDesc")?.setAttribute("content", shareDesc);
             document.getElementById("canonicalLink")?.setAttribute("href", canonicalUrl);
-            document.getElementById("metaOgTitle")?.setAttribute("content", `${displayTitle} — ${artistName} | Morgann Music Lyrics`);
+            document.getElementById("metaOgTitle")?.setAttribute("content", `${displayTitle} — ${artistWithFeats} | Morgann Music Lyrics`);
             document.getElementById("metaOgDesc")?.setAttribute("content", shareDesc);
             document.getElementById("metaOgImage")?.setAttribute("content", coverUrl);
-            document.getElementById("metaTwitterTitle")?.setAttribute("content", `${displayTitle} — ${artistName} | Morgann Music Lyrics`);
+            document.getElementById("metaTwitterTitle")?.setAttribute("content", `${displayTitle} — ${artistWithFeats} | Morgann Music Lyrics`);
             document.getElementById("metaTwitterDesc")?.setAttribute("content", shareDesc);
             document.getElementById("metaTwitterImage")?.setAttribute("content", coverUrl);
 
@@ -598,7 +706,7 @@
                         description: shareDesc,
                         byArtist: {
                             "@type": "MusicGroup",
-                            name: artistName
+                            name: artistWithFeats
                         }
                     },
                     null,
@@ -616,15 +724,11 @@
                 ? `https://play.morgannmusic.uk/sortie?id=${encodeURIComponent(release.id)}`
                 : `https://play.morgannmusic.uk/`;
 
-            let tracks = release.tracks || [];
-            if (typeof tracks === "string") {
-                try {
-                    tracks = JSON.parse(tracks);
-                } catch (e) {
-                    tracks = [];
-                }
-            }
-            if (!Array.isArray(tracks)) tracks = [];
+            const tracks = parseArrayField(release.tracks);
+
+            const releaseFeatsHtml = releaseFeats.length > 0
+                ? `<span class="release-feats-text">feat. ${releaseFeats.map((f) => `<a href="/${slugify(f)}/" class="release-feat-link">${escapeHtml(f)}</a>`).join(", ")}</span>`
+                : "";
 
             const tracksHtml = tracks.length > 0
                 ? tracks.map((track, index) => {
@@ -635,13 +739,18 @@
                     const trackSlug = slugify(rawTrackTitle);
                     const hasLyrics = isObj && trackHasLyrics(track);
                     const trackLyricsUrl = `/${artistSlug}/${releaseSlug}/${trackSlug}/`;
+                    const trackFeats = isObj ? resolveFeatsList(track.feats, featsMap) : [];
+                    const trackFeatsHtml = trackFeats.length > 0
+                        ? `<span class="track-feats-line">feat. ${escapeHtml(trackFeats.join(", "))}</span>`
+                        : "";
 
                     return `
                         <li class="track-item ${hasLyrics ? "" : "is-disabled"}">
                             <div class="track-left">
                                 <span class="track-num">${String(index + 1).padStart(2, "0")}</span>
                                 <div class="track-info">
-                                    <span class="track-name">${fullTrackTitle}</span>
+                                    <span class="track-name">${escapeHtml(fullTrackTitle)}</span>
+                                    ${trackFeatsHtml}
                                     ${!hasLyrics ? `<span class="track-no-lyrics-hint">Aucune parole disponible</span>` : ""}
                                 </div>
                             </div>
@@ -671,11 +780,14 @@
             wrapper.innerHTML = `
                 <section class="release-hero-section">
                     <div class="cover-wrapper" id="coverWrapper">
-                        <img src="${coverUrl}" alt="${displayTitle}" class="cover-img" onerror="this.src='${defaultCover}'">
+                        <img src="${coverUrl}" alt="${escapeHtml(displayTitle)}" class="cover-img" onerror="this.src='${defaultCover}'">
                         ${animatedCoverUrl ? `<video src="${animatedCoverUrl}" autoplay loop muted playsinline preload="metadata" class="cover-video"></video>` : ""}
                     </div>
-                    <h1 class="release-title">${displayTitle}</h1>
-                    <a href="/${artistSlug}/" class="release-artist-link">${artistName}</a>
+                    <h1 class="release-title">${escapeHtml(displayTitle)}</h1>
+                    <div class="release-artist-meta">
+                        <a href="/${artistSlug}/" class="release-artist-link">${escapeHtml(artistName)}</a>
+                        ${releaseFeatsHtml}
+                    </div>
 
                     <a href="${mmLinkUrl}" target="_blank" rel="noopener noreferrer" class="mm-link-btn">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -702,7 +814,7 @@
                                 <line x1="19" y1="12" x2="5" y2="12"></line>
                                 <polyline points="12 19 5 12 12 5"></polyline>
                             </svg>
-                            <span>Page de ${artistName}</span>
+                            <span>Page de ${escapeHtml(artistName)}</span>
                         </a>
                         <a href="/" class="back-btn">
                             <span>Accueil Lyrics</span>
