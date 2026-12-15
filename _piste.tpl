@@ -989,6 +989,183 @@
                 display: none !important;
             }
         }
+
+        /* ===== Mode TV / projection AirPlay ===== */
+        .lyrics-close-btn.actif {
+            background: #fff;
+            color: #111;
+        }
+
+        .tv-progress {
+            display: none;
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.12);
+            z-index: 6;
+        }
+
+        .tv-progress i {
+            display: block;
+            height: 100%;
+            width: 0;
+            background: rgba(255, 255, 255, 0.88);
+        }
+
+        .tv-aide {
+            position: absolute;
+            left: 50%;
+            bottom: 6vh;
+            transform: translate(-50%, 16px);
+            width: min(580px, calc(100% - 32px));
+            box-sizing: border-box;
+            padding: 16px 46px 16px 18px;
+            border-radius: 22px;
+            background: rgba(20, 20, 28, 0.7);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #fff;
+            font-size: 14px;
+            line-height: 1.45;
+            z-index: 7;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+        }
+
+        .tv-aide.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, 0);
+        }
+
+        .tv-aide strong {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 15px;
+        }
+
+        .tv-aide-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .lyrics-overlay.tv-mode {
+            display: grid;
+            grid-template-columns: minmax(300px, 34%) 1fr;
+            grid-template-rows: 100%;
+        }
+
+        .lyrics-overlay.tv-mode .tv-progress {
+            display: block;
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-header {
+            flex-direction: column;
+            justify-content: center;
+            align-items: stretch;
+            border-bottom: none;
+            padding: 5vh 2vw 5vh 4vw;
+            min-width: 0;
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-header-info {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 3vh;
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-header-cover {
+            width: min(100%, 52vh);
+            height: auto;
+            aspect-ratio: 1 / 1;
+            border-radius: 2.2vh;
+            box-shadow: 0 3vh 8vh rgba(0, 0, 0, 0.5);
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-header-info h4 {
+            font-size: clamp(22px, 3.6vh, 52px);
+            line-height: 1.15;
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-header-info p {
+            font-size: clamp(16px, 2.5vh, 36px);
+            margin-top: 0.8vh;
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-header-actions {
+            position: fixed;
+            top: 20px;
+            right: 24px;
+            z-index: 8;
+            transition: opacity 0.4s ease;
+        }
+
+        .lyrics-overlay.tv-mode.tv-idle .lyrics-header-actions {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .lyrics-overlay.tv-mode.tv-idle {
+            cursor: none;
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-body {
+            max-width: none;
+            margin: 0;
+            min-width: 0;
+            padding: 0 4vw 6vh 1vw;
+        }
+
+        .lyrics-overlay.tv-mode .lyrics-body.amll .amll-lyric-player {
+            font-size: clamp(30px, 3.6vw, 78px);
+        }
+
+        .lyrics-overlay.tv-mode .lg {
+            --fs: clamp(36px, 4.2vw, 80px);
+        }
+
+        .lyrics-overlay.tv-mode .plain-text {
+            font-size: clamp(26px, 3vw, 54px);
+        }
+
+        @media (max-aspect-ratio: 1/1) {
+            .lyrics-overlay.tv-mode {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+
+            .lyrics-overlay.tv-mode .lyrics-header {
+                padding: 4vh 6vw 1vh;
+            }
+
+            .lyrics-overlay.tv-mode .lyrics-header-info {
+                flex-direction: row;
+                align-items: center;
+                gap: 16px;
+            }
+
+            .lyrics-overlay.tv-mode .lyrics-header-cover {
+                width: 18vh;
+                max-width: 30vw;
+            }
+
+            .lyrics-overlay.tv-mode .lyrics-body {
+                padding: 0 6vw 6vh;
+            }
+        }
     </style>
 </head>
 
@@ -1015,6 +1192,14 @@
                 </div>
             </div>
             <div class="lyrics-header-actions">
+                <button id="lyrics-tv-btn" class="lyrics-close-btn lyrics-tv-btn" type="button" onclick="basculerModeTV()"
+                    aria-pressed="false" aria-label="Projeter sur TV (AirPlay)" title="Projeter sur TV (AirPlay)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"></path>
+                        <polygon points="12 15 17 21 7 21 12 15"></polygon>
+                    </svg>
+                </button>
                 <button id="lyrics-fs-btn" class="lyrics-close-btn lyrics-fs-btn" type="button" onclick="basculerPleinEcran()"
                     aria-label="Plein écran" title="Plein écran">
                     <svg id="fs-icon-enter" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1052,6 +1237,14 @@
             </div>
             <div id="sing-statut" class="sing-statut" aria-live="polite"></div>
         </div>
+
+        <div id="tv-progress" class="tv-progress" aria-hidden="true"><i id="tv-progress-fill"></i></div>
+
+        <div id="tv-aide" class="tv-aide" role="status" aria-hidden="true">
+            <strong>Mode TV activé</strong>
+            <span id="tv-aide-texte"></span>
+            <button class="tv-aide-close" type="button" onclick="fermerAideTV()" aria-label="Fermer l'aide">✕</button>
+        </div>
     </div>
 
     <div id="player-bar" class="player-bar">
@@ -1083,6 +1276,13 @@
         let audioUrlCourante = "";
         let instUrlCourante = "";
         let acapUrlCourante = "";
+
+        let tvActif = false;
+        let tvFsAuto = false;
+        let tvWakeLock = null;
+        let tvIdleTimer = null;
+        let tvAideTimer = null;
+        let tvRelayoutTimers = [];
 
         let singActif = false;
         let singPret = false;
@@ -2271,7 +2471,7 @@
             defiler(y - touchY);
             touchY = y;
         }, { passive: false });
-        document.addEventListener("keydown", e => { if (e.key === "Escape" && ouvert) fermerParoles(); });
+        document.addEventListener("keydown", e => { if (e.key === "Escape" && ouvert) { if (tvActif) quitterModeTV(); else fermerParoles(); } });
 
         function assurerAudioContext() {
             const AC = window.AudioContext || window.webkitAudioContext;
@@ -2683,6 +2883,7 @@
             majAnalyse(dt, now);
 
             const posSec = getPositionCourante();
+            if (tvActif) majProgressTV(posSec);
             if (singActif && singPret && singEnLecture) {
                 majBarre();
             }
@@ -2868,6 +3069,7 @@
         };
 
         window.fermerParoles = function () {
+            quitterModeTV(true);
             desactiverSing();
             ouvert = false;
             if (fsActif()) quitterPleinEcran();
@@ -2919,7 +3121,128 @@
         document.addEventListener("fullscreenchange", majIconePleinEcran);
         document.addEventListener("webkitfullscreenchange", majIconePleinEcran);
 
+        /* ===== Mode TV / projection AirPlay =====
+           Une page web ne peut pas envoyer ses propres visuels via AirPlay : seul le son d'un
+           <audio> peut partir. Pour afficher les paroles ET le son sur l'Apple TV, on passe par
+           la recopie d'écran du système (le son suit automatiquement). Ce mode prépare la page
+           pour ça : mise en page grand écran, plein écran, écran maintenu allumé, interface
+           qui s'efface. */
+        function textesAideTV() {
+            const ua = navigator.userAgent || "";
+            const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+            const mac = !ios && /Macintosh/.test(ua);
+            if (ios) return "Ouvre le Centre de contrôle, touche « Recopie de l'écran » puis choisis ton Apple TV. Les paroles et le son partent ensemble.";
+            if (mac) return "Centre de contrôle → « Recopie de l'écran » → ton Apple TV (ou une TV compatible AirPlay). Choisis « Utiliser comme écran séparé » pour garder ton Mac libre, puis glisse cette fenêtre sur la TV et passe en plein écran. Le son suit automatiquement.";
+            return "AirPlay est réservé aux appareils Apple. Depuis cet appareil, utilise la recopie d'écran du système (Chromecast, Miracast…) : le mode TV est prêt à être projeté.";
+        }
+
+        function majProgressTV(posSec) {
+            const f = document.getElementById("tv-progress-fill");
+            if (!f) return;
+            const dur = getDureeCourante();
+            f.style.width = `${dur > 0 ? clamp((posSec / dur) * 100, 0, 100) : 0}%`;
+        }
+
+        function relayoutApresChangementTaille() {
+            if (L) { try { mesurer(); relayout(); animerRessort(0.016, true); } catch (e) { } }
+            if (AP && APlines) {
+                try {
+                    const t = getPositionCourante() * 1000;
+                    AP.setLyricLines(APlines, t);
+                    AP.setCurrentTime(t, true);
+                    AP.resetScroll();
+                } catch (e) { }
+            }
+            if (ouvert) ajusterFond();
+        }
+
+        function planifierRelayoutTV() {
+            tvRelayoutTimers.forEach(clearTimeout);
+            tvRelayoutTimers = [80, 500].map(ms => setTimeout(relayoutApresChangementTaille, ms));
+        }
+
+        async function demanderWakeLockTV() {
+            try {
+                if (!tvActif || !navigator.wakeLock || tvWakeLock) return;
+                tvWakeLock = await navigator.wakeLock.request("screen");
+                tvWakeLock.addEventListener("release", () => { tvWakeLock = null; });
+            } catch (e) { tvWakeLock = null; }
+        }
+
+        function relacherWakeLockTV() {
+            try { if (tvWakeLock) tvWakeLock.release(); } catch (e) { }
+            tvWakeLock = null;
+        }
+
+        function reveillerTV() {
+            overlayEl.classList.remove("tv-idle");
+            clearTimeout(tvIdleTimer);
+            if (tvActif) tvIdleTimer = setTimeout(() => overlayEl.classList.add("tv-idle"), 3500);
+        }
+
+        function montrerAideTV(ms) {
+            const a = document.getElementById("tv-aide");
+            a.classList.add("visible");
+            a.setAttribute("aria-hidden", "false");
+            clearTimeout(tvAideTimer);
+            if (ms) tvAideTimer = setTimeout(fermerAideTV, ms);
+        }
+
+        window.fermerAideTV = function () {
+            clearTimeout(tvAideTimer);
+            const a = document.getElementById("tv-aide");
+            a.classList.remove("visible");
+            a.setAttribute("aria-hidden", "true");
+        };
+
+        function activerModeTV() {
+            if (tvActif) return;
+            tvActif = true;
+            overlayEl.classList.add("tv-mode");
+            const b = document.getElementById("lyrics-tv-btn");
+            b.classList.add("actif");
+            b.setAttribute("aria-pressed", "true");
+            if (fsDispo && !fsActif()) { tvFsAuto = true; basculerPleinEcran(); }
+            document.getElementById("tv-aide-texte").textContent = textesAideTV();
+            montrerAideTV(15000);
+            demanderWakeLockTV();
+            reveillerTV();
+            planifierRelayoutTV();
+        }
+
+        function quitterModeTV(silencieux) {
+            if (!tvActif) return;
+            tvActif = false;
+            clearTimeout(tvIdleTimer);
+            overlayEl.classList.remove("tv-mode", "tv-idle");
+            const b = document.getElementById("lyrics-tv-btn");
+            b.classList.remove("actif");
+            b.setAttribute("aria-pressed", "false");
+            fermerAideTV();
+            relacherWakeLockTV();
+            if (tvFsAuto && fsActif()) quitterPleinEcran();
+            tvFsAuto = false;
+            if (!silencieux) planifierRelayoutTV();
+        }
+
+        window.basculerModeTV = function () {
+            if (tvActif) quitterModeTV(); else activerModeTV();
+        };
+
+        ["mousemove", "pointerdown", "touchstart", "keydown"].forEach((ev) => {
+            document.addEventListener(ev, () => { if (tvActif) reveillerTV(); }, { passive: true });
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && tvActif) demanderWakeLockTV();
+        });
+        const relayoutSiTV = () => { if (tvActif) planifierRelayoutTV(); };
+        document.addEventListener("fullscreenchange", relayoutSiTV);
+        document.addEventListener("webkitfullscreenchange", relayoutSiTV);
+
         const PROTEGER_AU_BLUR = true;
+        // Passe à true si tu projettes sur un écran séparé (Apple TV en « écran séparé ») et que tu ne
+        // veux pas que les paroles se floutent quand tu cliques dans une autre fenêtre du Mac.
+        const TV_SANS_FLOU_AU_BLUR = false;
         const dansParoles = (n) => {
             const el = n && (n.nodeType === 1 ? n : n.parentElement);
             return !!(el && el.closest && el.closest(".static-lyrics-body, #lyrics-overlay"));
@@ -2956,7 +3279,7 @@
                 try { navigator.clipboard && navigator.clipboard.writeText(""); } catch (err) { }
             }
         }, true);
-        window.addEventListener("blur", () => { if (PROTEGER_AU_BLUR) masquerParoles(0); });
+        window.addEventListener("blur", () => { if (PROTEGER_AU_BLUR && !(tvActif && TV_SANS_FLOU_AU_BLUR)) masquerParoles(0); });
         window.addEventListener("focus", demasquerParoles);
 
         initialiserMediaSessionHandlers();
