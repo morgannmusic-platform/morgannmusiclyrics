@@ -1,6 +1,6 @@
 const WORKER_BASE_URL = "https://api.worker.mm-cp.uk";
 
-let ALL_LYRICS_TRACKS = [];
+let ALL_LYRICS_RELEASES = [];
 let ALL_ARTISTS_MAP = new Map();
 
 function slugify(text) {
@@ -70,7 +70,7 @@ function buildCatalogFromReleases(releases, artistsList) {
         }
     });
 
-    const tracksWithLyrics = [];
+    const releasesMap = new Map();
     const artistsWithLyrics = new Map();
 
     (releases || []).forEach((release) => {
@@ -85,6 +85,11 @@ function buildCatalogFromReleases(releases, artistsList) {
         const artistSlug = slugify(artistName);
         const releaseTitle = (release.title || "Sortie").trim();
         const releaseSlug = slugify(releaseTitle);
+        const releaseKey = release.id != null
+            ? String(release.id)
+            : `${artistSlug}/${releaseSlug}`;
+
+        const matchingTracks = [];
 
         tracks.forEach((track, index) => {
             const lyricsInfo = extractTrackLyricsInfo(track);
@@ -93,46 +98,80 @@ function buildCatalogFromReleases(releases, artistsList) {
             const trackTitle = (track.title || releaseTitle || `Piste ${index + 1}`).trim();
             const trackSlug = slugify(trackTitle);
 
-            const entry = {
+            matchingTracks.push({
+                title: trackTitle,
+                slug: trackSlug,
+                synced: lyricsInfo.isSynced,
+                snippet: lyricsInfo.snippet
+            });
+        });
+
+        // N'affiche la sortie que si au moins une piste a des paroles
+        if (matchingTracks.length === 0) return;
+
+        if (!releasesMap.has(releaseKey)) {
+            releasesMap.set(releaseKey, {
                 releaseId: release.id,
                 artist: artistName,
                 artistSlug,
                 release: releaseTitle,
                 releaseSlug,
-                track: trackTitle,
-                trackSlug,
                 cover,
-                synced: lyricsInfo.isSynced,
-                snippet: lyricsInfo.snippet
-            };
+                tracksCount: matchingTracks.length,
+                synced: matchingTracks.some((t) => t.synced),
+                tracks: matchingTracks,
+                searchBlob: [
+                    releaseTitle,
+                    artistName,
+                    ...matchingTracks.flatMap((t) => [t.title, t.snippet])
+                ]
+                    .join(" ")
+                    .toLowerCase()
+            });
+        } else {
+            const existing = releasesMap.get(releaseKey);
+            existing.tracks.push(...matchingTracks);
+            existing.tracksCount = existing.tracks.length;
+            existing.synced = existing.synced || matchingTracks.some((t) => t.synced);
+            existing.searchBlob +=
+                " " +
+                matchingTracks.flatMap((t) => [t.title, t.snippet]).join(" ").toLowerCase();
+        }
 
-            tracksWithLyrics.push(entry);
+        if (!artistsWithLyrics.has(artistSlug)) {
+            const artistRecord = artistByName.get(artistName.toLowerCase());
+            const avatar =
+                resolveMediaUrl(
+                    artistRecord?.photo ||
+                    artistRecord?.logoUrl ||
+                    artistRecord?.bannerUrl
+                ) || cover;
 
-            if (!artistsWithLyrics.has(artistSlug)) {
-                const artistRecord = artistByName.get(artistName.toLowerCase());
-                const avatar =
-                    resolveMediaUrl(
-                        artistRecord?.photo ||
-                        artistRecord?.logoUrl ||
-                        artistRecord?.bannerUrl
-                    ) || cover;
-
-                artistsWithLyrics.set(artistSlug, {
-                    name: artistName,
-                    slug: artistSlug,
-                    avatar
-                });
-            }
-        });
+            artistsWithLyrics.set(artistSlug, {
+                name: artistName,
+                slug: artistSlug,
+                avatar
+            });
+        }
     });
 
     return {
-        tracks: tracksWithLyrics,
+        releases: Array.from(releasesMap.values()),
         artists: Array.from(artistsWithLyrics.values())
     };
 }
 
-function renderTracks(items) {
+function getReleaseUrl(item) {
+    const params = new URLSearchParams();
+    if (item.releaseId != null && String(item.releaseId).trim() !== "") {
+        params.set("id", String(item.releaseId));
+    }
+    params.set("artist", item.artistSlug);
+    params.set("release", item.releaseSlug);
+    return `/_sortie.tpl?${params.toString()}`;
+}
+
+function renderReleases(items) {
     const grid = document.getElementById("tracks-grid");
     const empty = document.getElementById("empty-state");
     if (!grid || !empty) return;
@@ -147,16 +186,17 @@ function renderTracks(items) {
     empty.hidden = true;
 
     items.forEach((item) => {
-        const url = `/${item.artistSlug}/${item.releaseSlug}/${item.trackSlug}`;
+        const url = getReleaseUrl(item);
+        const labelTitres = item.tracksCount > 1 ? `${item.tracksCount} titres` : "1 titre";
         const card = document.createElement("a");
         card.href = url;
         card.className = "track-card";
         card.innerHTML = `
-      <img src="${item.cover}" alt="${item.track}" class="track-cover" loading="lazy">
-      <div class="track-title">${item.track}</div>
+      <img src="${item.cover}" alt="${item.release}" class="track-cover" loading="lazy">
+      <div class="track-title">${item.release}</div>
       <div class="track-artist">${item.artist}</div>
       <div class="track-meta">
-        <span class="tag-sync">${item.synced ? "Paroles synchronisées" : "Paroles"}</span>
+        <span class="tag-sync">${item.synced ? "Paroles synchronisées" : "Paroles"} · ${labelTitres}</span>
       </div>
     `;
         grid.appendChild(card);
@@ -198,16 +238,18 @@ async function initCatalog() {
         const releasesData = await releasesRes.json();
         const artistsData = artistsRes.ok ? await artistsRes.json() : { artists: [] };
 
-        const { tracks, artists } = buildCatalogFromReleases(
+        const { releases, artists } = buildCatalogFromReleases(
             releasesData.releases || [],
             artistsData.artists || []
         );
 
-        ALL_LYRICS_TRACKS = tracks;
-        renderTracks(ALL_LYRICS_TRACKS);
+        ALL_LYRICS_RELEASES = releases;
+        ALL_ARTISTS_MAP = new Map(artists.map((a) => [a.slug, a]));
+
+        renderReleases(ALL_LYRICS_RELEASES);
         renderArtists(artists);
 
-        if (ALL_LYRICS_TRACKS.length === 0 && empty) {
+        if (ALL_LYRICS_RELEASES.length === 0 && empty) {
             empty.textContent = "Aucune sortie avec paroles enregistrées pour le moment.";
             empty.hidden = false;
         }
@@ -229,19 +271,15 @@ document.addEventListener("DOMContentLoaded", () => {
         searchInput.addEventListener("input", (e) => {
             const q = e.target.value.trim().toLowerCase();
             if (!q) {
-                renderTracks(ALL_LYRICS_TRACKS);
+                renderReleases(ALL_LYRICS_RELEASES);
                 return;
             }
 
-            const filtered = ALL_LYRICS_TRACKS.filter(
-                (item) =>
-                    item.track.toLowerCase().includes(q) ||
-                    item.artist.toLowerCase().includes(q) ||
-                    item.release.toLowerCase().includes(q) ||
-                    item.snippet.toLowerCase().includes(q)
+            const filtered = ALL_LYRICS_RELEASES.filter((item) =>
+                item.searchBlob.includes(q)
             );
 
-            renderTracks(filtered);
+            renderReleases(filtered);
         });
     }
 });
