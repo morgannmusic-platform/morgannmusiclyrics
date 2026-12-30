@@ -498,51 +498,114 @@
             color: #111;
         }
 
-        .lyrics-sing-btn[hidden] {
+        .sing-dock {
+            position: absolute;
+            right: calc(12px + env(safe-area-inset-right, 0px));
+            bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+            width: 88px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 7;
+            color: #fff;
+            transition: opacity 0.4s ease;
+        }
+
+        .sing-dock[hidden] {
             display: none !important;
         }
 
-        .sing-statut {
-            font-size: 11px;
-            font-weight: 600;
-            opacity: 0.85;
-            margin-top: 8px;
-            min-height: 14px;
+        .sing-capsule {
+            --v: 0.5;
+            position: relative;
+            width: 56px;
+            height: 56px;
+            border-radius: 28px;
+            overflow: hidden;
+            isolation: isolate;
+            background: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            touch-action: none;
+            outline: none;
+            transition: height 0.45s cubic-bezier(0.32, 1.25, 0.5, 1), transform 0.2s ease;
         }
 
-        .sing-statut:empty {
-            display: none;
+        .sing-dock.deplie .sing-capsule {
+            height: min(232px, 42vh);
+            cursor: ns-resize;
+        }
+
+        .sing-capsule.glisse {
+            transform: scale(1.06);
+        }
+
+        .sing-capsule:focus-visible {
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.8);
+        }
+
+        .sing-fill {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: calc(56px + (100% - 56px) * var(--v));
+            background: #fff;
+            opacity: 0;
+            pointer-events: none;
+            transition: height 0.12s ease-out, opacity 0.25s ease;
+        }
+
+        .sing-capsule.glisse .sing-fill {
+            transition: opacity 0.25s ease;
+        }
+
+        .sing-dock.actif .sing-fill {
+            opacity: 1;
         }
 
         .lyrics-sing-btn {
-            display: inline-flex;
-            background: rgba(255, 255, 255, 0.14);
-            color: #fff;
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 56px;
+            height: 56px;
+            padding: 0;
             border: none;
-            height: 36px;
-            padding: 0 14px;
-            border-radius: 18px;
-            font-size: 13px;
-            font-weight: 700;
-            font-family: inherit;
-            cursor: pointer;
+            border-radius: 50%;
+            background: transparent;
+            color: #fff;
+            display: flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            transition: background 0.2s, color 0.2s;
+            cursor: pointer;
+            z-index: 1;
+            transition: color 0.25s ease, transform 0.15s ease;
         }
 
-        .lyrics-sing-btn:hover {
-            background: rgba(255, 255, 255, 0.26);
+        .lyrics-sing-btn:active {
+            transform: scale(0.9);
         }
 
-        .lyrics-sing-btn.actif {
-            background: #fff;
-            color: #111;
+        .lyrics-sing-btn:focus-visible {
+            box-shadow: inset 0 0 0 3px rgba(127, 127, 127, 0.8);
         }
 
-        .lyrics-sing-btn.chargement {
-            opacity: 0.7;
+        .sing-dock.actif .lyrics-sing-btn {
+            color: #1c1c1e;
+        }
+
+        .lyrics-sing-btn .ico-instru,
+        .sing-dock.instru .lyrics-sing-btn .ico-voix {
+            display: none;
+        }
+
+        .sing-dock.instru .lyrics-sing-btn .ico-instru {
+            display: block;
+        }
+
+        .sing-dock.chargement .lyrics-sing-btn {
             animation: singPulse 1s ease-in-out infinite;
         }
 
@@ -550,65 +613,68 @@
             50% { opacity: 0.35; }
         }
 
-        .sing-panel {
-            position: absolute;
-            left: 50%;
-            bottom: 96px;
-            transform: translate(-50%, 14px);
-            width: calc(100% - 32px);
-            max-width: 420px;
-            box-sizing: border-box;
-            padding: 12px 18px 14px;
-            border-radius: 22px;
-            background: rgba(20, 20, 28, 0.62);
-            backdrop-filter: blur(18px) saturate(160%);
-            -webkit-backdrop-filter: blur(18px) saturate(160%);
-            border: 1px solid rgba(255, 255, 255, 0.14);
+        .sing-inverser {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 32px;
+            padding: 0 12px;
+            border: none;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
             color: #fff;
-            z-index: 5;
-            opacity: 0;
-            visibility: hidden;
-            transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
-        }
-
-        .sing-panel.visible {
-            opacity: 1;
-            visibility: visible;
-            transform: translate(-50%, 0);
-        }
-
-        .sing-panel-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
+            font-family: inherit;
             font-size: 12px;
             font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .sing-panel-top #sing-valeur {
-            font-variant-numeric: tabular-nums;
-            opacity: 0.8;
-        }
-
-        .sing-slider-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 11px;
-            font-weight: 600;
-            opacity: 0.95;
-        }
-
-        .sing-slider-row input[type="range"] {
-            flex: 1;
-            min-width: 0;
-            accent-color: #fff;
+            white-space: nowrap;
             cursor: pointer;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(12px);
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease, background 0.2s ease;
         }
 
-        .lyrics-overlay.sing-actif .lyrics-body {
-            padding-bottom: 170px;
+        .sing-dock.deplie .sing-inverser {
+            opacity: 1;
+            visibility: visible;
+            transform: none;
+        }
+
+        .sing-inverser:hover {
+            background: rgba(255, 255, 255, 0.28);
+        }
+
+        .sing-statut {
+            position: absolute;
+            right: calc(100% - 8px);
+            bottom: 12px;
+            padding: 8px 13px;
+            border-radius: 16px;
+            background: rgba(20, 20, 28, 0.72);
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .sing-statut:empty {
+            display: none;
+        }
+
+        .lyrics-overlay.tv-mode.tv-idle .sing-dock {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .sing-capsule,
+            .sing-fill,
+            .sing-inverser {
+                transition: none;
+            }
         }
 
         .lyrics-body {
@@ -1227,15 +1293,6 @@
                         <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
                     </svg>
                 </button>
-                <button id="lyrics-sing-btn" class="lyrics-sing-btn" type="button" onclick="basculerSing()" hidden
-                    aria-pressed="false" title="Chanter avec l'artiste : règle le niveau de la voix">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="9" y="2" width="6" height="12" rx="3"></rect>
-                        <path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"></path>
-                    </svg>
-                    <span>Sing</span>
-                </button>
                 <button id="lyrics-trad-btn" class="lyrics-trad-btn" type="button" onclick="basculerTraduction()"
                     aria-pressed="false" title="Afficher la traduction">Traduction</button>
                 <button class="lyrics-close-btn" onclick="fermerParoles()">✕</button>
@@ -1243,15 +1300,31 @@
         </div>
         <div class="lyrics-body" id="lyrics-container-box"></div>
 
-        <div id="sing-panel" class="sing-panel" aria-hidden="true">
-            <div class="sing-panel-top"><span>Mode karaoké</span><span id="sing-valeur">50%</span></div>
-            <div class="sing-slider-row">
-                <span>Voix</span>
-                <input id="sing-slider" type="range" min="0" max="100" step="1" value="50"
-                    oninput="reglerSing(this.value)" aria-label="Niveau du mode karaoké">
-                <span>Karaoké</span>
-            </div>
+        <div id="sing-dock" class="sing-dock" hidden>
             <div id="sing-statut" class="sing-statut" aria-live="polite"></div>
+            <button id="sing-inverser" class="sing-inverser" type="button" onclick="inverserSing()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"></path>
+                </svg>
+                <span id="sing-cible">Voix</span>
+            </button>
+            <div id="sing-slider" class="sing-capsule">
+                <div class="sing-fill"></div>
+                <button id="lyrics-sing-btn" class="lyrics-sing-btn" type="button" onclick="basculerSing()"
+                    aria-pressed="false" aria-label="Sing">
+                    <svg class="ico-voix" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="6" y="6" width="6" height="10" rx="3"></rect>
+                        <path d="M3.500 13a5.5 5.5 0 0 0 11 0M9 18.500V22"></path>
+                        <path fill="currentColor" stroke="none" d="M18.5 2l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1zM21 12l.6 1.6 1.6.6-1.6.6L21 16.4l-.6-1.6-1.6-.6 1.6-.6z"></path>
+                    </svg>
+                    <svg class="ico-instru" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="6" cy="18.500" r="2.500"></circle>
+                        <path d="M8.500 18.500V7l5-1.500"></path>
+                        <path fill="currentColor" stroke="none" d="M18.5 2l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1zM21 12l.6 1.6 1.6.6-1.6.6L21 16.4l-.6-1.6-1.6-.6 1.6-.6z"></path>
+                    </svg>
+                </button>
+            </div>
         </div>
 
         <div id="tv-progress" class="tv-progress" aria-hidden="true"><i id="tv-progress-fill"></i></div>
@@ -1304,7 +1377,9 @@
 
         let singActif = false;
         let singPret = false;
-        let singKaraoke = 0.5;
+        let singCible = "voix";
+        const singNiveaux = { voix: 0.5, instru: 0.5 };
+        let singReplierTimer = null;
         let singBuffers = null;
         let singNodes = null;
         let singEnLecture = false;
@@ -2609,24 +2684,64 @@
                 && instUrlCourante !== acapUrlCourante);
         }
 
+        function gainSing(piste) {
+            return singCible === piste ? singNiveaux[piste] : 1;
+        }
+
         function majBoutonSing() {
+            const dock = document.getElementById("sing-dock");
+            if (!dock) return;
+            dock.hidden = !singDisponible();
+            dock.classList.toggle("actif", singActif);
+            dock.classList.toggle("chargement", singActif && !singPret);
+            dock.classList.toggle("instru", singCible === "instru");
+            if (!singActif) deplierSing(false);
+
+            const deplie = dock.classList.contains("deplie");
+            const nom = singCible === "voix" ? "la voix" : "l'instru";
             const b = document.getElementById("lyrics-sing-btn");
-            if (b) {
-                b.hidden = !singDisponible();
-                b.classList.toggle("actif", singActif && singPret);
-                b.classList.toggle("chargement", singActif && !singPret);
-                b.setAttribute("aria-pressed", String(singActif));
-                b.title = singActif
-                    ? "Quitter le mode Sing (revenir à la piste originale)"
-                    : "Chanter avec l'artiste : règle le niveau de la voix";
+            b.setAttribute("aria-pressed", String(singActif));
+            b.title = !singActif ? "Sing : chanter avec l'artiste"
+                : deplie ? "Quitter le mode Sing" : "Régler " + nom;
+
+            const pct = Math.round(singNiveaux[singCible] * 100);
+            const c = document.getElementById("sing-slider");
+            c.style.setProperty("--v", singNiveaux[singCible]);
+            if (deplie) {
+                c.setAttribute("role", "slider");
+                c.setAttribute("tabindex", "0");
+                c.setAttribute("aria-orientation", "vertical");
+                c.setAttribute("aria-valuemin", "0");
+                c.setAttribute("aria-valuemax", "100");
+                c.setAttribute("aria-valuenow", String(pct));
+                c.setAttribute("aria-label", "Niveau de " + nom);
+            } else {
+                ["role", "tabindex", "aria-orientation", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-label"]
+                    .forEach((a) => c.removeAttribute(a));
             }
-            const p = document.getElementById("sing-panel");
-            if (p) {
-                p.classList.toggle("visible", singActif);
-                p.setAttribute("aria-hidden", String(!singActif));
-            }
-            const ov = document.getElementById("lyrics-overlay");
-            if (ov) ov.classList.toggle("sing-actif", singActif);
+
+            document.getElementById("sing-cible").textContent = singCible === "voix" ? "Voix" : "Instru";
+            document.getElementById("sing-inverser").title =
+                singCible === "voix" ? "Baisser l'instru à la place" : "Baisser la voix à la place";
+        }
+
+        function deplierSing(oui) {
+            const dock = document.getElementById("sing-dock");
+            if (!dock) return;
+            clearTimeout(singReplierTimer);
+            dock.classList.toggle("deplie", oui);
+            if (oui) planifierRepliSing();
+        }
+
+        // Comme Apple Music : la capsule se replie toute seule après quelques secondes
+        function planifierRepliSing() {
+            clearTimeout(singReplierTimer);
+            singReplierTimer = setTimeout(() => {
+                const c = document.getElementById("sing-slider");
+                if (c.classList.contains("glisse")) return planifierRepliSing();
+                deplierSing(false);
+                majBoutonSing();
+            }, 4000);
         }
 
         let singMsgTimer = null;
@@ -2666,14 +2781,14 @@
             const instSrc = ctx.createBufferSource();
             instSrc.buffer = singBuffers.inst;
             const instGain = ctx.createGain();
-            instGain.gain.value = 1;
+            instGain.gain.value = gainSing("instru");
             instSrc.connect(instGain);
             instGain.connect(ana.node);
 
             const acapSrc = ctx.createBufferSource();
             acapSrc.buffer = singBuffers.acap;
             const acapGain = ctx.createGain();
-            acapGain.gain.value = 1 - singKaraoke;
+            acapGain.gain.value = gainSing("voix");
             acapSrc.connect(acapGain);
             acapGain.connect(ana.node);
 
@@ -2836,31 +2951,92 @@
 
             singMessage(message || "", message ? 4000 : 0);
             majBoutonSing();
-            if (message) {
-                const p = document.getElementById("sing-panel");
-                if (p) p.classList.add("visible");
-            }
         }
 
         window.basculerSing = function () {
-            if (singActif) desactiverSing();
-            else activerSing();
+            const dock = document.getElementById("sing-dock");
+            if (!singActif) {
+                activerSing();
+                if (singActif) deplierSing(true);
+            } else if (!dock.classList.contains("deplie")) {
+                deplierSing(true);
+            } else {
+                desactiverSing();
+            }
+            majBoutonSing();
         };
+
+        function appliquerGainsSing() {
+            if (!singActif || !singPret || !singNodes || !ana.ctx) return;
+            const t = ana.ctx.currentTime;
+            singNodes.instGain.gain.setTargetAtTime(gainSing("instru"), t, 0.02);
+            singNodes.acapGain.gain.setTargetAtTime(gainSing("voix"), t, 0.02);
+        }
 
         window.reglerSing = function (v) {
-            singKaraoke = clamp(Number(v) / 100, 0, 1);
-            const lbl = document.getElementById("sing-valeur");
-            if (lbl) lbl.textContent = `${Math.round(singKaraoke * 100)}%`;
-            if (singActif && singPret && singNodes && singNodes.acapGain && ana.ctx) {
-                singNodes.acapGain.gain.setTargetAtTime(1 - singKaraoke, ana.ctx.currentTime, 0.02);
-            }
+            singNiveaux[singCible] = clamp(Number(v), 0, 1);
+            appliquerGainsSing();
+            planifierRepliSing();
+            majBoutonSing();
         };
 
-        const singPanelEl = document.getElementById("sing-panel");
-        if (singPanelEl) {
+        window.inverserSing = function () {
+            singCible = singCible === "voix" ? "instru" : "voix";
+            appliquerGainsSing();
+            planifierRepliSing();
+            majBoutonSing();
+        };
+
+        const singDockEl = document.getElementById("sing-dock");
+        if (singDockEl) {
             ["touchstart", "touchmove", "wheel"].forEach((ev) =>
-                singPanelEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true })
+                singDockEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true })
             );
+
+            const capsule = document.getElementById("sing-slider");
+            let glisse = null;
+
+            // Glisser : relatif à la valeur de départ. Simple toucher : va au point touché.
+            capsule.addEventListener("pointerdown", (e) => {
+                if (!singDockEl.classList.contains("deplie") || e.target.closest("button")) return;
+                e.preventDefault();
+                glisse = { y: e.clientY, v: singNiveaux[singCible], bouge: false };
+                capsule.setPointerCapture(e.pointerId);
+                capsule.classList.add("glisse");
+                planifierRepliSing();
+            });
+            capsule.addEventListener("pointermove", (e) => {
+                if (!glisse) return;
+                const dy = glisse.y - e.clientY;
+                if (Math.abs(dy) > 3) glisse.bouge = true;
+                if (glisse.bouge) reglerSing(glisse.v + dy / (capsule.clientHeight - 56));
+            });
+            const finGlisse = (e) => {
+                if (!glisse) return;
+                if (!glisse.bouge && e.type === "pointerup") {
+                    const r = capsule.getBoundingClientRect();
+                    reglerSing((r.bottom - e.clientY - 56) / (r.height - 56));
+                }
+                glisse = null;
+                capsule.classList.remove("glisse");
+                planifierRepliSing();
+            };
+            capsule.addEventListener("pointerup", finGlisse);
+            capsule.addEventListener("pointercancel", finGlisse);
+
+            capsule.addEventListener("wheel", (e) => {
+                if (!singDockEl.classList.contains("deplie")) return;
+                e.preventDefault();
+                reglerSing(singNiveaux[singCible] - Math.sign(e.deltaY) * 0.05);
+            }, { passive: false });
+
+            capsule.addEventListener("keydown", (e) => {
+                if (e.target !== capsule) return;
+                const pas = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, Home: -1, End: 1 }[e.key];
+                if (!pas) return;
+                e.preventDefault();
+                reglerSing(singNiveaux[singCible] + pas);
+            });
         }
 
         function majAnalyse(dt, now) {
