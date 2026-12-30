@@ -22,6 +22,18 @@ function resolveMediaUrl(url) {
     return `${API_BASE}/api/files/${encodeURIComponent(val)}`;
 }
 
+// Resolut les URL d'images pour les metadonnees SEO (og:image, twitter:image,
+// JSON-LD) : les URL externes sont conservees telles quelles (sans proxy) afin
+// que Google puisse crawler directement les octets de l'image.
+function resolveSeoImageUrl(url) {
+    if (!url) return "";
+    const val = String(url).trim();
+    if (!val) return "";
+    if (val.startsWith("http://") || val.startsWith("https://")) return val;
+    if (val.startsWith("/")) return `${API_BASE}${val}`;
+    return `${API_BASE}/api/files/${encodeURIComponent(val)}`;
+}
+
 function extractSameAs(record) {
     if (!record || typeof record !== "object") return [];
     const urls = new Set();
@@ -130,6 +142,7 @@ function injectSeoIntoHtml(response, seo) {
     <meta property="og:title" content="${escapeAttr(seo.title)}">
     <meta property="og:description" content="${escapeAttr(seo.description)}">
     <meta property="og:image" content="${escapeAttr(seo.imageUrl)}">
+    <meta property="og:image:alt" content="${escapeAttr(seo.imageAlt || seo.title)}">
     <meta property="og:url" content="${escapeAttr(seo.canonicalUrl)}">
     <meta property="og:type" content="${escapeAttr(seo.ogType)}">
     <meta property="og:site_name" content="Morgann Music Lyrics">
@@ -138,6 +151,7 @@ function injectSeoIntoHtml(response, seo) {
     <meta name="twitter:title" content="${escapeAttr(seo.title)}">
     <meta name="twitter:description" content="${escapeAttr(seo.description)}">
     <meta name="twitter:image" content="${escapeAttr(seo.imageUrl)}">
+    <meta name="twitter:image:alt" content="${escapeAttr(seo.imageAlt || seo.title)}">
     <script type="application/ld+json" id="schemaOrgData">${JSON.stringify(seo.schema).replace(/<\/script/gi, "<\\/script")}</script>
 `,
                     { html: true }
@@ -217,10 +231,14 @@ export async function onRequest(context) {
             "Artiste";
 
         const artistSameAs = extractSameAs(artistRecord);
-        const artistImage =
-            resolveMediaUrl(artistRecord?.avatar_url || artistRecord?.avatarUrl || artistRecord?.profile_picture || artistRecord?.image_url || artistRecord?.banner_url) ||
-            resolveMediaUrl(artistReleases[0]?.cover_url || artistReleases[0]?.coverUrl) ||
+        const artistPhoto = resolveSeoImageUrl(artistRecord?.avatar_url || artistRecord?.avatarUrl || artistRecord?.photo || artistRecord?.photoUrl || artistRecord?.photo_url || artistRecord?.profile_picture || artistRecord?.image_url);
+        const artistLogo = resolveSeoImageUrl(artistRecord?.logoUrl || artistRecord?.logo_url);
+        const artistBanner = resolveSeoImageUrl(artistRecord?.bannerUrl || artistRecord?.banner_url);
+        const artistImages = [artistPhoto, artistLogo, artistBanner].filter(Boolean);
+        const artistImage = artistImages[0] ||
+            resolveSeoImageUrl(artistReleases[0]?.cover_url || artistReleases[0]?.coverUrl || artistReleases[0]?.pochetteHauteDefinition) ||
             DEFAULT_IMAGE;
+        const artistImageAlt = artistPhoto ? `Photo de profil de ${artistName}` : artistLogo ? `Logo de ${artistName}` : `Bannière de ${artistName}`;
 
         if (segments.length === 1) {
             const canonicalUrl = `${baseUrl}/${artistSlug}/`;
@@ -230,6 +248,7 @@ export async function onRequest(context) {
                 title: `${artistName} — Paroles et sorties sur Morgann Music Lyrics`,
                 description,
                 imageUrl: artistImage,
+                imageAlt: artistImageAlt,
                 canonicalUrl,
                 ogType: "profile",
                 schema: {
@@ -237,7 +256,8 @@ export async function onRequest(context) {
                     "@type": "MusicGroup",
                     name: artistName,
                     url: canonicalUrl,
-                    image: artistImage,
+                    image: artistImages.length ? artistImages : artistImage,
+                    ...(artistLogo ? { logo: artistLogo } : {}),
                     description,
                     ...(artistSameAs.length ? { sameAs: artistSameAs } : {}),
                     album: artistReleases.map((r) => ({
@@ -258,7 +278,7 @@ export async function onRequest(context) {
         const releaseTitle = release.title || "Sortie";
         const releaseVersion = release.version_line || release.versionLine || release.version || "";
         const displayReleaseTitle = releaseVersion ? `${releaseTitle} (${releaseVersion})` : releaseTitle;
-        const releaseCover = resolveMediaUrl(release.cover_url || release.coverUrl || release.pochetteHauteDefinition) || DEFAULT_IMAGE;
+        const releaseCover = resolveSeoImageUrl(release.cover_url || release.coverUrl || release.pochetteHauteDefinition) || DEFAULT_IMAGE;
         const releaseSameAs = extractSameAs(release);
 
         if (release.id) {
@@ -276,6 +296,7 @@ export async function onRequest(context) {
                 title: `${displayReleaseTitle} de ${artistName} sur Morgann Music Lyrics`,
                 description,
                 imageUrl: releaseCover,
+                imageAlt: `Pochette de ${displayReleaseTitle} de ${artistName}`,
                 canonicalUrl,
                 ogType: "music.album",
                 schema: {
@@ -342,6 +363,7 @@ export async function onRequest(context) {
             title: pageTitle,
             description: `${displayTrackTitle} — ${artistName} (${displayReleaseTitle}) : ${excerpt}`,
             imageUrl: releaseCover,
+            imageAlt: `Pochette de ${displayReleaseTitle} de ${artistName}`,
             audioUrl,
             canonicalUrl,
             ogType: "music.song",

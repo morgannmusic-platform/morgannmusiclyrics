@@ -188,7 +188,7 @@ function renderReleases(items) {
         card.href = url;
         card.className = "track-card";
         card.innerHTML = `
-      <img src="${item.cover}" alt="${item.release}" class="track-cover" loading="lazy">
+      <img src="${item.cover}" alt="Pochette de ${item.release} de ${item.artist}" class="track-cover" loading="lazy">
       <div class="track-title">${item.release}</div>
       <div class="track-artist">${item.artist}</div>
       <div class="track-meta">
@@ -210,7 +210,7 @@ function renderArtists(artists) {
         card.href = `/${artist.slug}/`;
         card.className = "artist-card";
         card.innerHTML = `
-      <img src="${artist.avatar}" alt="${artist.name}" class="artist-avatar" loading="lazy">
+      <img src="${artist.avatar}" alt="Photo de ${artist.name}" class="artist-avatar" loading="lazy">
       <div class="artist-name">${artist.name}</div>
     `;
         grid.appendChild(card);

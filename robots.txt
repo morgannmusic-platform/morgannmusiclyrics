@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Sitemap des pages (artistes, sorties, pistes) et de leurs images
+Sitemap: https://lyrics.morgannmusic.uk/sitemap.xml

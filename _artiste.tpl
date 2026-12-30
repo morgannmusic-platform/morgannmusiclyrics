@@ -7,7 +7,7 @@
     <title>Artiste — Morgann Music Lyrics</title>
     <meta name="description" id="metaDesc"
         content="Découvrez les paroles officielles et les sorties de l'artiste sur Morgann Music Lyrics.">
-    <link rel="canonical" id="canonicalLink" href="https://lyrics.mm-cp.uk/">
+    <link rel="canonical" id="canonicalLink" href="https://lyrics.morgannmusic.uk/">
 
     <meta property="og:title" id="metaOgTitle" content="Artiste — Morgann Music Lyrics">
     <meta property="og:description" id="metaOgDesc"
@@ -663,10 +663,10 @@
                 HAS_HERO_BANNER = true;
                 headerContainer.innerHTML = `
                     <div class="banner-wrapper" id="headerWrapper">
-                        <img src="${bannerUrl}" alt="${name}" class="banner-img" id="headerImg">
+                        <img src="${bannerUrl}" alt="Bannière de ${name}" class="banner-img" id="headerImg">
                         <div class="banner-overlay">
                             <div class="artist-title-container" id="titleContainer">
-                                ${logoUrl ? `<img src="${logoUrl}" alt="${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
+                                ${logoUrl ? `<img src="${logoUrl}" alt="Logo de ${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
                             </div>
                         </div>
                     </div>
@@ -678,10 +678,10 @@
                     HAS_HERO_BANNER = true;
                     headerContainer.innerHTML = `
                         <div class="mobile-pdp-banner">
-                            <img src="${finalPhoto}" alt="${name}" class="mobile-pdp-img" onerror="this.src='${defaultAvatar}'">
+                            <img src="${finalPhoto}" alt="Photo de ${name}" class="mobile-pdp-img" onerror="this.src='${defaultAvatar}'">
                             <div class="mobile-pdp-overlay">
                                 <div class="artist-title-container">
-                                    ${logoUrl ? `<img src="${logoUrl}" alt="${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
+                                    ${logoUrl ? `<img src="${logoUrl}" alt="Logo de ${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
                                 </div>
                             </div>
                         </div>
@@ -691,10 +691,10 @@
                     headerContainer.innerHTML = `
                         <div class="profile-hero-section">
                             <div class="profile-avatar-wrapper">
-                                <img src="${finalPhoto}" alt="${name}" class="profile-avatar-img" onerror="this.src='${defaultAvatar}'">
+                                <img src="${finalPhoto}" alt="Photo de profil de ${name}" class="profile-avatar-img" onerror="this.src='${defaultAvatar}'">
                             </div>
                             <div class="artist-title-container">
-                                ${logoUrl ? `<img src="${logoUrl}" alt="${name}" class="artist-logo">` : `<h1 class="artist-name-plain">${name}</h1>`}
+                                ${logoUrl ? `<img src="${logoUrl}" alt="Logo de ${name}" class="artist-logo">` : `<h1 class="artist-name-plain">${name}</h1>`}
                             </div>
                         </div>
                     `;
@@ -751,7 +751,7 @@
 
                     return `
                         <a href="${releaseUrl}" class="track-card">
-                            <img src="${cover}" alt="${rTitle}" class="track-cover" loading="lazy">
+                            <img src="${cover}" alt="Pochette de ${rTitle} de ${name}" class="track-cover" loading="lazy">
                             <div class="track-title">${rTitle}</div>
                             <div class="track-artist">${name}</div>
                             <div class="release-meta-row">

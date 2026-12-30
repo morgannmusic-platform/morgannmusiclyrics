@@ -7,6 +7,18 @@ function slugify(text) {
         .replace(/^-+|-+$/g, "") || "inconnu";
 }
 
+const API_BASE = "https://api.worker.mm-cp.uk";
+
+// URL d'image directe (sans proxy) pour les balises image:image du sitemap.
+function resolveSeoImageUrl(url) {
+    if (!url) return "";
+    const val = String(url).trim();
+    if (!val) return "";
+    if (val.startsWith("http://") || val.startsWith("https://")) return val;
+    if (val.startsWith("/")) return `${API_BASE}${val}`;
+    return `${API_BASE}/api/files/${encodeURIComponent(val)}`;
+}
+
 function escapeXml(str) {
     return String(str || "")
         .replace(/&/g, "&amp;")
@@ -59,6 +71,23 @@ export async function onRequest(context) {
        ORDER BY created_at DESC`
         ).all();
 
+        const artistsRes = await env.DB.prepare(`SELECT * FROM artists`).all();
+        const artists = artistsRes.results || [];
+
+        // Image de chaque artiste (photo, logo ou banniere) indexee par slug
+        const artistImages = new Map();
+        for (const a of artists) {
+            const aName = a.name || a.artist_name || "";
+            const aSlug = slugify(aName);
+            if (!aSlug || aSlug === "inconnu") continue;
+            const aImages = [
+                resolveSeoImageUrl(a.avatar_url || a.avatarUrl || a.photo || a.photoUrl || a.photo_url || a.profile_picture || a.image_url),
+                resolveSeoImageUrl(a.logoUrl || a.logo_url),
+                resolveSeoImageUrl(a.bannerUrl || a.banner_url)
+            ].filter(Boolean);
+            if (aImages.length) artistImages.set(aSlug, aImages);
+        }
+
         const releases = (releasesRes.results || []).filter(
             (r) => r.showOnMmcpCatalog !== false && r.show_on_mmcp_catalog !== 0
         );
@@ -94,6 +123,7 @@ export async function onRequest(context) {
 
             const artistSlug = slugify(artistName);
             const releaseSlug = slugify(releaseTitle);
+            const releaseCover = resolveSeoImageUrl(release.cover_url || release.coverUrl || release.pochetteHauteDefinition);
             const lastmod = formatDate(
                 release.updated_at || release.release_date || release.original_release_date || release.created_at
             );
@@ -105,7 +135,11 @@ export async function onRequest(context) {
                     loc: artistLoc,
                     lastmod,
                     changefreq: "weekly",
-                    priority: "0.8"
+                    priority: "0.8",
+                    images: Array.from(new Set([
+                        ...(artistImages.get(artistSlug) || []),
+                        ...(releaseCover ? [releaseCover] : [])
+                    ]))
                 });
             }
 
@@ -115,7 +149,8 @@ export async function onRequest(context) {
                 loc: releaseLoc,
                 lastmod,
                 changefreq: "weekly",
-                priority: "0.85"
+                priority: "0.85",
+                images: [releaseCover].filter(Boolean)
             });
 
             // Pages pistes avec paroles
@@ -128,13 +163,14 @@ export async function onRequest(context) {
                     loc: trackLoc,
                     lastmod,
                     changefreq: "monthly",
-                    priority: "0.9"
+                    priority: "0.9",
+                    images: [releaseCover].filter(Boolean)
                 });
             }
         }
 
         let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
-        xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
+        xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n`;
 
         for (const entry of urls.values()) {
             xml += `  <url>\n`;
@@ -142,6 +178,11 @@ export async function onRequest(context) {
             xml += `    <lastmod>${entry.lastmod}</lastmod>\n`;
             xml += `    <changefreq>${entry.changefreq}</changefreq>\n`;
             xml += `    <priority>${entry.priority}</priority>\n`;
+            for (const img of entry.images || []) {
+                xml += `    <image:image>\n`;
+                xml += `      <image:loc>${escapeXml(img)}</image:loc>\n`;
+                xml += `    </image:image>\n`;
+            }
             xml += `  </url>\n`;
         }
 

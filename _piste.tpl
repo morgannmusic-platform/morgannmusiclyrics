@@ -7,7 +7,7 @@
     <title>Piste — Morgann Music Lyrics</title>
     <meta name="description" id="metaDesc"
         content="Découvrez les paroles officielles et synchronisées sur Morgann Music Lyrics.">
-    <link rel="canonical" id="canonicalLink" href="https://lyrics.mm-cp.uk/">
+    <link rel="canonical" id="canonicalLink" href="https://lyrics.morgannmusic.uk/">
 
     <meta property="og:title" id="metaOgTitle" content="Piste — Morgann Music Lyrics">
     <meta property="og:description" id="metaOgDesc"
@@ -127,10 +127,8 @@
             transition: opacity 0.3s ease;
         }
 
-        .cover-wrapper.is-video-ready .cover-img {
-            opacity: 0;
-        }
-
+        /* La pochette statique reste presente dans le DOM pour les robots d'indexation ;
+           la video animee la recouvre (position absolute, z-index: 2). */
         .cover-wrapper.is-video-ready .cover-video {
             opacity: 1;
             visibility: visible;
@@ -1791,8 +1789,8 @@
             wrapper.innerHTML = `
                 <section class="track-hero-section">
                     <div class="cover-wrapper" id="coverWrapper">
-                        <img src="${coverUrl}" alt="${escapeHtml(fullTrackTitle)}" class="cover-img" onerror="this.src='${defaultCover}'">
-                        ${animatedCoverUrl ? `<video src="${animatedCoverUrl}" autoplay loop muted playsinline preload="metadata" class="cover-video"></video>` : ""}
+                        <img src="${coverUrl}" alt="Pochette de ${escapeHtml(releaseTitle)} de ${escapeHtml(artistName)}" class="cover-img" onerror="this.src='${defaultCover}'">
+                        ${animatedCoverUrl ? `<video src="${animatedCoverUrl}" poster="${coverUrl}" autoplay loop muted playsinline preload="metadata" class="cover-video"></video>` : ""}
                     </div>
                     <h1 class="track-title">${escapeHtml(fullTrackTitle)}</h1>
                     ${featsHtml}
