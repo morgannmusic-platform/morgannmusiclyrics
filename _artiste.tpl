@@ -449,7 +449,6 @@
     <script src="/assets/navbar/navbar.js"></script>
     <script>
         const API_BASE = "https://api.worker.mm-cp.uk";
-        let HAS_HERO_BANNER = false;
 
         function slugify(text) {
             return String(text || "")
@@ -510,20 +509,6 @@
             }
             return "";
         }
-
-        function syncNavbarBannerState() {
-            const navbar = document.querySelector(".mm-navbar");
-            if (!navbar) return;
-
-            if (HAS_HERO_BANNER && window.scrollY < 260) {
-                navbar.classList.add("on-hero-banner");
-            } else {
-                navbar.classList.remove("on-hero-banner");
-            }
-        }
-
-        document.addEventListener("mm:navbar-ready", syncNavbarBannerState);
-        window.addEventListener("scroll", syncNavbarBannerState, { passive: true });
 
         function applyFlippedBackdrop(imageUrl) {
             if (!imageUrl) return;
@@ -658,9 +643,9 @@
                 defaultAvatar;
 
             applyFlippedBackdrop(backgroundSource);
+            window.MMNavbarColors?.setFromImage(backgroundSource);
 
             if (bannerUrl) {
-                HAS_HERO_BANNER = true;
                 headerContainer.innerHTML = `
                     <div class="banner-wrapper" id="headerWrapper">
                         <img src="${bannerUrl}" alt="Bannière de ${name}" class="banner-img" id="headerImg">
@@ -675,7 +660,6 @@
             } else {
                 const finalPhoto = photoUrl || defaultAvatar;
                 if (isMobile) {
-                    HAS_HERO_BANNER = true;
                     headerContainer.innerHTML = `
                         <div class="mobile-pdp-banner">
                             <img src="${finalPhoto}" alt="Photo de ${name}" class="mobile-pdp-img" onerror="this.src='${defaultAvatar}'">
@@ -687,7 +671,6 @@
                         </div>
                     `;
                 } else {
-                    HAS_HERO_BANNER = false;
                     headerContainer.innerHTML = `
                         <div class="profile-hero-section">
                             <div class="profile-avatar-wrapper">
@@ -700,8 +683,6 @@
                     `;
                 }
             }
-
-            syncNavbarBannerState();
 
             const primaryGenre = artist.primaryGenre || artist.genre || "";
             const secondaryGenre = artist.secondaryGenre || "";

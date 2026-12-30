@@ -1,35 +1,45 @@
+:root {
+    --nav-text: var(--text-primary);
+    --nav-muted: var(--text-secondary);
+    --nav-border: var(--border-color);
+    --nav-field: var(--pill-bg);
+    --nav-hover: var(--pill-bg);
+    --nav-logo-filter: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --nav-logo-filter: invert(1);
+    }
+}
+
+#navbar-root {
+    height: calc(64px + env(safe-area-inset-top));
+}
+
 .mm-navbar {
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
     z-index: 100;
     width: 100%;
-    backdrop-filter: blur(22px) saturate(180%);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    background: var(--nav-dynamic-bg, var(--nav-bg));
-    border-bottom: 1px solid var(--nav-dynamic-border, var(--border-color));
+    height: calc(64px + env(safe-area-inset-top));
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top);
+    background: var(--nav-bg);
+    color: var(--nav-text);
+    border-bottom: 1px solid var(--nav-border);
+    box-shadow: none;
+    -webkit-backdrop-filter: blur(6px) saturate(130%);
+    backdrop-filter: var(--lg-filtre, blur(6px) saturate(130%)) !important;
     transition: background 0.45s ease, border-color 0.45s ease, color 0.35s ease;
-}
-
-.mm-navbar.on-hero-banner {
-    background: rgba(12, 13, 18, 0.32);
-    border-bottom-color: rgba(255, 255, 255, 0.12);
-}
-
-.mm-navbar.on-hero-banner .mm-brand,
-.mm-navbar.on-hero-banner .mm-nav-link {
-    color: #f5f6f8;
-}
-
-.mm-navbar.on-hero-banner .mm-nav-link:hover,
-.mm-navbar.on-hero-banner .mm-nav-link.active {
-    background: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
 }
 
 .mm-nav-inner {
     max-width: 1120px;
+    height: 100%;
     margin: 0 auto;
-    padding: 14px 20px;
+    padding: 0 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -41,7 +51,7 @@
     align-items: center;
     gap: 10px;
     text-decoration: none;
-    color: var(--text-primary);
+    color: var(--nav-text);
     font-size: 1.05rem;
     font-weight: 500;
     letter-spacing: -0.02em;
@@ -53,7 +63,8 @@
     height: 32px;
     object-fit: cover;
     object-position: center;
-    box-shadow: var(--shadow-soft);
+    box-shadow: none;
+    filter: var(--nav-logo-filter, none);
 }
 
 .mm-brand strong {
@@ -80,7 +91,7 @@
 
 .mm-nav-link {
     text-decoration: none;
-    color: var(--text-secondary);
+    color: var(--nav-muted);
     font-size: 0.88rem;
     font-weight: 500;
     padding: 7px 14px;
@@ -90,8 +101,8 @@
 
 .mm-nav-link:hover,
 .mm-nav-link.active {
-    color: var(--text-primary);
-    background: var(--pill-bg);
+    color: var(--nav-text);
+    background: var(--nav-hover);
 }
 
 @media (max-width: 540px) {

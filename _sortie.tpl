@@ -713,6 +713,7 @@
             }
 
             applyFlippedBackdrop(coverUrl);
+            window.MMNavbarColors?.setFromImage(coverUrl);
 
             const mmLinkUrl = release.id
                 ? `https://link.morgannmusic.uk/sortie?id=${encodeURIComponent(release.id)}`
